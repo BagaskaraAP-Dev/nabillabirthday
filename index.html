@@ -34,7 +34,7 @@
   </svg>
 
   <!-- =========================================================
-       FASE 1: LAYAR PEMBUKA AMPLOP 3D PUTIH & FOTO LOVE
+       FASE 1: LAYAR PEMBUKA AMPLOP 3D PUTIH & HALAMAN UCAPAN
        ========================================================= -->
   <section
     id="envelope-overlay"
@@ -45,8 +45,9 @@
 
     <div class="envelope-stage__inner">
       <header class="envelope-intro">
-        <p class="envelope-intro__date" data-bind="birthdayDate">[Tanggal Ulang Tahun]</p>
+        <p class="envelope-intro__date" data-bind="birthdayDate">13 Desember 2026</p>
         <h1 class="envelope-intro__title" data-bind="envelopeSubtitle">Sebuah surat kecil untukmu</h1>
+        <p class="envelope-intro__from">dari <span data-bind="senderName">[Nama Kamu]</span></p>
       </header>
 
       <!-- Panggung 3D Amplop Putih (Bisa dipegang, digeser, dan dibolak-balik 360 derajat) -->
@@ -107,7 +108,7 @@
                     <span class="envelope-address-label">Dari</span>
                     <span class="envelope-address-value" data-bind="senderName">[Nama Kamu]</span>
                   </p>
-                  <p class="envelope-address-date" data-bind="birthdayDate">[Tanggal Ulang Tahun]</p>
+                  <p class="envelope-address-date" data-bind="birthdayDate">13 Desember 2026</p>
                 </div>
               </div>
             </div>
@@ -119,15 +120,7 @@
                 <div class="envelope-lining"></div>
               </div>
 
-              <!-- Lapisan 2: Foto-Foto Berbingkai Hati (Mekar keluar saat amplop terbuka) -->
-              <div class="bloom-photos" id="bloom-photos" aria-hidden="true">
-                <!-- Diisi otomatis dari config.js oleh app.js -->
-              </div>
-
-              <!-- Lapisan 3: Partikel Hati Kertas Merah Kecil (Koreografi sekali jalan) -->
-              <div class="mini-hearts" id="mini-hearts" aria-hidden="true"></div>
-
-              <!-- Lapisan 4: Kartu Ucapan Masuk (Naik jelas dengan ucapan ulang tahun) -->
+              <!-- Kartu ucapan yang naik keluar saat amplop dibuka -->
               <div class="envelope-card" id="envelope-card" aria-hidden="true">
                 <div class="envelope-card__border">
                   <svg class="envelope-card__heart" viewBox="0 0 24 22" width="18" height="16">
@@ -262,6 +255,17 @@
         </p>
       </div>
     </div>
+
+    <!-- Halaman 2: ucapan saja, lalu lanjut ke halaman kue -->
+    <div class="greeting-stage" id="greeting-stage" hidden>
+      <h2 class="greeting-stage__title">
+        <span class="greeting-stage__line" data-bind="greetingTitle">Selamat Ulang Tahun,</span>
+        <span class="greeting-stage__name" data-bind="recipientName">[Nama Teman]</span>
+      </h2>
+      <button type="button" class="btn btn--primary greeting-stage__next" id="greeting-next-btn" data-bind="greetingButton">
+        Lanjut
+      </button>
+    </div>
   </section>
 
   <!-- =========================================================
@@ -314,7 +318,7 @@
       <section id="kue" class="hero-cake-section">
         <div class="container hero-cake-inner">
           <header class="hero-header">
-            <p class="hero-date" data-bind="birthdayDate">[Tanggal Ulang Tahun]</p>
+            <p class="hero-date" data-bind="birthdayDate">13 Desember 2026</p>
             <h1 class="hero-title" data-bind="heroTitle">Ada sesuatu nih buat kamu</h1>
             <p class="hero-subtitle" data-bind="heroSubtitle">Selamat Ulang Tahun, [Nama Teman]</p>
             <p class="hero-lead" data-bind="heroLead">
@@ -324,8 +328,8 @@
 
           <!-- Panggung Kue 3D Berdiri Interaktif (Three.js WebGL) -->
           <div class="cake-stage" id="cake-stage">
-            <p class="cake-hint" id="cake-hint" data-bind="cakeHint">
-              Geser kue 3D untuk memutar, atau ketuk kue untuk meniup 7 lilin.
+            <p class="cake-hint" id="cake-hint" aria-live="polite">
+              Geser ke samping untuk memutar kue, ketuk kuenya untuk meniup lilin.
             </p>
 
             <div class="cake-3d-viewport" id="cake-3d-viewport">
@@ -333,29 +337,52 @@
                 id="cake-3d-canvas"
                 class="cake-3d-canvas"
                 role="img"
-                aria-label="Kue ulang tahun tiga tingkat berdiri dalam bentuk 3D dengan empat cupcake dan tujuh lilin menyala. Geser untuk memutar atau ketuk untuk meniup lilin."
+                aria-label="Meja ulang tahun 3D: kue tiga tingkat berlilin di atas cake stand, empat cupcake, menara macaron, kue stroberi, kado, balon, dan bendera. Geser ke samping untuk memutar kue."
               ></canvas>
               <div class="cake-3d-fallback" id="cake-3d-fallback" hidden>
-                <p>Tampilan 3D WebGL tidak tersedia di browser ini. Gunakan tombol di bawah untuk meniup lilin ulang tahun.</p>
+                <p>Tampilan 3D tidak tersedia di browser ini. Tombol di bawah tetap bisa dipakai untuk meniup lilin, memotong, dan mengambil kue.</p>
               </div>
             </div>
 
-            <div class="cake-controls">
+            <div class="cake-controls" id="cake-controls">
               <button type="button" class="btn btn--primary" id="blow-candles-btn">
-                Tiup Semua Lilin
+                Tiup Lilinnya
               </button>
               <a href="#surat" class="btn btn--ghost">Lanjut ke Pesan</a>
             </div>
 
-            <!-- Pesan harapan setelah lilin 3D ditiup -->
-            <div class="cake-wish-card" id="cake-wish-card" hidden aria-live="polite">
-              <h2 class="cake-wish-card__title" data-bind="cakeWishTitle">Aamiin, selamat bertambah usia!</h2>
-              <p class="cake-wish-card__text" data-bind="cakeWishText">
+            <!-- Pesan harapan setelah lilin ditiup -->
+            <div class="cake-panel" id="cake-wish-card" hidden>
+              <h2 class="cake-panel__title" data-bind="cakeWishTitle">Aamiin, selamat bertambah usia!</h2>
+              <p class="cake-panel__text" data-bind="cakeWishText">
                 Semoga semua harapan baik yang baru saja kamu bisikkan pelan-pelan dikabulkan satu per satu tahun ini.
               </p>
-              <button type="button" class="btn btn--secondary" id="relight-candles-btn">
-                Nyalakan Lilin Lagi
-              </button>
+              <div class="cake-panel__actions">
+                <button type="button" class="btn btn--crimson" id="cut-cake-btn">Potong Kuenya</button>
+                <button type="button" class="btn btn--secondary" id="relight-candles-btn">
+                  Nyalakan Lilin Lagi
+                </button>
+              </div>
+            </div>
+
+            <!-- Ambil potongan kue: muncul setelah kue dipotong -->
+            <div class="cake-panel cake-serve" id="cake-serve-card" hidden>
+              <p class="cake-serve__eyebrow" id="serve-eyebrow">Potongan 1 dari 8</p>
+              <h2 class="cake-panel__title" id="serve-title">Potongan pertama buat kamu</h2>
+              <p class="cake-panel__text" id="serve-text"></p>
+
+              <div class="slice-tray">
+                <p class="slice-tray__label">Piringmu</p>
+                <ol class="slice-slots" id="slice-slots" aria-hidden="true"></ol>
+                <p class="slice-tray__count" id="slice-count"></p>
+              </div>
+
+              <div class="cake-panel__actions">
+                <button type="button" class="btn btn--crimson" id="take-slice-btn">Ambil Kuenya</button>
+                <button type="button" class="btn btn--secondary" id="cut-again-btn" hidden>Potong Lagi</button>
+                <a href="#surat" class="btn btn--primary" id="serve-next-link" hidden>Lanjut ke Pesan</a>
+                <button type="button" class="btn btn--secondary" id="reset-cake-btn" hidden>Ulangi dari Lilin</button>
+              </div>
             </div>
           </div>
         </div>

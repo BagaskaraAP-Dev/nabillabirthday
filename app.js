@@ -14,8 +14,8 @@
   const envelopeEl = document.getElementById("envelope-3d");
   const envelopeCardEl = document.getElementById("envelope-card");
   const envelopeShadowEl = document.getElementById("envelope-shadow");
-  const bloomPhotosEl = document.getElementById("bloom-photos");
-  const miniHeartsEl = document.getElementById("mini-hearts");
+  const greetingStageEl = document.getElementById("greeting-stage");
+  const greetingNextBtn = document.getElementById("greeting-next-btn");
 
   const siteShellEl = document.getElementById("site-shell");
   const cake3dViewportEl = document.getElementById("cake-3d-viewport");
@@ -24,6 +24,20 @@
   const blowCandlesBtn = document.getElementById("blow-candles-btn");
   const relightCandlesBtn = document.getElementById("relight-candles-btn");
   const cakeWishCardEl = document.getElementById("cake-wish-card");
+  const cakeStageEl = document.getElementById("cake-stage");
+  const cakeHintEl = document.getElementById("cake-hint");
+  const cakeControlsEl = document.getElementById("cake-controls");
+  const cutCakeBtn = document.getElementById("cut-cake-btn");
+  const serveCardEl = document.getElementById("cake-serve-card");
+  const serveEyebrowEl = document.getElementById("serve-eyebrow");
+  const serveTitleEl = document.getElementById("serve-title");
+  const serveTextEl = document.getElementById("serve-text");
+  const sliceSlotsEl = document.getElementById("slice-slots");
+  const sliceCountEl = document.getElementById("slice-count");
+  const takeSliceBtn = document.getElementById("take-slice-btn");
+  const cutAgainBtn = document.getElementById("cut-again-btn");
+  const serveNextLink = document.getElementById("serve-next-link");
+  const resetCakeBtn = document.getElementById("reset-cake-btn");
 
   const paperDeckEl = document.getElementById("paper-deck");
   const paperPrevBtn = document.getElementById("paper-prev-btn");
@@ -56,8 +70,24 @@
   let isOpening = false;
   let isAligningBeforeOpen = false;
   let isOpened = false;
-  let candlesBlown = false;
   let cake3dInstance = null;
+  // lit -> blown -> cutting -> served -> taking -> taken / empty
+  let cakePhase = "lit";
+  let cakeInfo = { taken: 0, left: 8, total: 8, sliceNumber: 0 };
+  const cutCopy = Object.assign(
+    {
+      afterBlowHint: "Lilinnya sudah padam. Sekarang potong kuenya.",
+      cuttingHint: "Kuenya lagi dipotong, tunggu sebentar.",
+      servedHint: "Potongannya sudah di piring. Ketuk kuenya atau tombol Ambil Kuenya.",
+      firstSliceTitle: "Potongan pertama buat kamu",
+      firstSliceText: "Yang ulang tahun selalu dapat potongan pertama. Ambil sebelum direbut yang lain.",
+      nextSliceTitle: "Satu potong lagi sudah siap",
+      nextSliceText: "Nambah boleh, hari ini kan hari kamu.",
+      takenTitle: "Selamat menikmati!",
+      emptyTitle: "Tingkat paling atas sudah habis"
+    },
+    config.cakeCut || {}
+  );
   let activeTimers = [];
   let statusBannerTimer = null;
   let hasMusicSource = false;
@@ -208,92 +238,6 @@
     return wrapper;
   }
 
-  // 3. Buket 5 foto hati mekar dari amplop 3D
-  function getBloomLayout() {
-    const isNarrow = window.innerWidth < 480;
-    if (isNarrow) {
-      return [
-        { tx: -124, ty: -176, rot: -16, sc: 0.9, delay: 460 },
-        { tx: -66, ty: -220, rot: -8, sc: 0.95, delay: 540 },
-        { tx: 0, ty: -236, rot: 0, sc: 1.0, delay: 620 },
-        { tx: 66, ty: -220, rot: 8, sc: 0.95, delay: 700 },
-        { tx: 124, ty: -176, rot: 16, sc: 0.9, delay: 780 }
-      ];
-    }
-
-    return [
-      { tx: -182, ty: -182, rot: -16, sc: 0.94, delay: 460 },
-      { tx: -94, ty: -236, rot: -7, sc: 1.0, delay: 540 },
-      { tx: 0, ty: -256, rot: 0, sc: 1.06, delay: 620 },
-      { tx: 94, ty: -236, rot: 7, sc: 1.0, delay: 700 },
-      { tx: 182, ty: -182, rot: 16, sc: 0.94, delay: 780 }
-    ];
-  }
-
-  function renderBloomPhotos() {
-    if (!bloomPhotosEl) return;
-    bloomPhotosEl.innerHTML = "";
-    const layout = getBloomLayout();
-
-    photos.slice(0, 5).forEach((photo, idx) => {
-      const card = document.createElement("div");
-      card.className = "bloom-heart-card";
-      const pos = layout[idx] || layout[2];
-
-      card.style.setProperty("--tx", `${pos.tx}px`);
-      card.style.setProperty("--ty", `${pos.ty}px`);
-      card.style.setProperty("--rot", `${pos.rot}deg`);
-      card.style.setProperty("--sc", String(pos.sc));
-      card.style.setProperty("--bloom-delay", `${pos.delay}ms`);
-
-      card.appendChild(createHeartFrameElement(photo));
-      bloomPhotosEl.appendChild(card);
-    });
-  }
-
-  // 4. Hati kertas merah kecil yang melayang naik sekali saat amplop terbuka
-  function renderMiniHearts() {
-    if (!miniHeartsEl) return;
-    miniHeartsEl.innerHTML = "";
-    const svgNS = "http://www.w3.org/2000/svg";
-    const isNarrow = window.innerWidth < 480;
-    const factor = isNarrow ? 0.72 : 1;
-
-    const specs = [
-      { x: -128, y: -230, size: 15, rot: -18, delay: 0.42, fill: "#C42F44", stroke: "#8E1B2B" },
-      { x: -84, y: -265, size: 12, rot: 12, delay: 0.56, fill: "#E05A6B", stroke: "#B8293D" },
-      { x: -34, y: -285, size: 17, rot: -10, delay: 0.48, fill: "#B8293D", stroke: "#8E1B2B" },
-      { x: 18, y: -292, size: 13, rot: 16, delay: 0.64, fill: "#EB7B89", stroke: "#B8293D" },
-      { x: 64, y: -268, size: 16, rot: -14, delay: 0.52, fill: "#C42F44", stroke: "#8E1B2B" },
-      { x: 112, y: -242, size: 12, rot: 20, delay: 0.7, fill: "#E05A6B", stroke: "#B8293D" },
-      { x: -152, y: -192, size: 11, rot: -24, delay: 0.76, fill: "#B8293D", stroke: "#8E1B2B" },
-      { x: 148, y: -198, size: 14, rot: 18, delay: 0.74, fill: "#D43D52", stroke: "#8E1B2B" }
-    ];
-
-    specs.forEach((s) => {
-      const heart = document.createElementNS(svgNS, "svg");
-      heart.setAttribute("viewBox", "0 0 24 22");
-      heart.setAttribute("class", "mini-heart");
-      heart.style.setProperty("--mh-x", `${Math.round(s.x * factor)}px`);
-      heart.style.setProperty("--mh-y", `${s.y}px`);
-      heart.style.setProperty("--mh-size", `${s.size}px`);
-      heart.style.setProperty("--mh-rot", `${s.rot}deg`);
-      heart.style.setProperty("--mh-delay", `${s.delay}s`);
-
-      const path = document.createElementNS(svgNS, "path");
-      path.setAttribute(
-        "d",
-        "M12 20.5C11.5 20.1 2 14.2 1 7.6C0.3 3.2 3.8 0.5 7.5 1C9.8 1.3 11.3 2.9 12 4.6C12.7 2.9 14.2 1.3 16.5 1C20.2 0.5 23.7 3.2 23 7.6C22 14.2 12.5 20.1 12 20.5Z"
-      );
-      path.setAttribute("fill", s.fill);
-      path.setAttribute("stroke", s.stroke);
-      path.setAttribute("stroke-width", "1.4");
-
-      heart.appendChild(path);
-      miniHeartsEl.appendChild(heart);
-    });
-  }
-
   // 5. Galeri Foto Kenangan Berbingkai Hati
   function renderHeroCollage() {
     if (!heroCollageEl) return;
@@ -324,7 +268,7 @@
     });
   }
 
-  // 6. Halaman 2: Inisialisasi Kue Ulang Tahun 3D Berdiri (Three.js WebGL)
+  // 6. Halaman 2: Meja kue 3D (Three.js WebGL): tiup lilin, potong, ambil
   function initCake3DScene() {
     if (cake3dInstance || !cake3dCanvasEl || !cake3dViewportEl) return;
 
@@ -333,11 +277,8 @@
         canvas: cake3dCanvasEl,
         container: cake3dViewportEl,
         reducedMotion: reducedMotionQuery.matches,
-        onTapCake: () => {
-          if (!candlesBlown) {
-            blowOutCandles();
-          }
-        }
+        onTapCake: handleCakeTap,
+        onPhaseChange: renderCakePhase
       });
     }
 
@@ -345,22 +286,160 @@
       cake3dCanvasEl.hidden = true;
       if (cake3dFallbackEl) cake3dFallbackEl.hidden = false;
     }
+
+    const total = cake3dInstance?.totalSlices || 8;
+    cakeInfo = { taken: 0, left: total, total, sliceNumber: 0 };
+    buildSliceSlots(total);
   }
 
+  function buildSliceSlots(total) {
+    if (!sliceSlotsEl) return;
+    sliceSlotsEl.innerHTML = "";
+    for (let i = 0; i < total; i++) {
+      const li = document.createElement("li");
+      li.className = "slice-slot";
+      li.innerHTML =
+        '<svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true" focusable="false">' +
+        '<path class="slice-slot__cake" d="M3 18.5 L23 9.5 L25 11 V19.5 Q25 21 23.5 21 H4.5 Q3 21 3 19.5 Z" />' +
+        '<path class="slice-slot__frost" d="M3 18.5 L23 9.5 L25 11 L5 20 Z" />' +
+        '<circle class="slice-slot__berry" cx="21" cy="8.2" r="2.1" />' +
+        "</svg>";
+      sliceSlotsEl.appendChild(li);
+    }
+  }
+
+  function handleCakeTap() {
+    if (cakePhase === "lit") blowOutCandles();
+    else if (cakePhase === "blown" || cakePhase === "taken") cutCake();
+    else if (cakePhase === "served") takeSlice();
+  }
+
+  // Tanpa WebGL, tombol tetap jalan: fase dipindah langsung tanpa animasi 3D
   function blowOutCandles() {
-    if (candlesBlown) return;
-    candlesBlown = true;
-    cake3dInstance?.blowOut();
-    if (blowCandlesBtn) blowCandlesBtn.hidden = true;
-    if (cakeWishCardEl) cakeWishCardEl.hidden = false;
+    if (cakePhase !== "lit") return;
+    if (cake3dInstance) cake3dInstance.blowOut();
+    else renderCakePhase("blown", cakeInfo);
   }
 
   function relightCandles() {
-    candlesBlown = false;
-    cake3dInstance?.relight();
-    if (blowCandlesBtn) blowCandlesBtn.hidden = false;
-    if (cakeWishCardEl) cakeWishCardEl.hidden = true;
-    blowCandlesBtn?.focus();
+    if (cakePhase !== "blown") return;
+    if (cake3dInstance) cake3dInstance.relight();
+    else renderCakePhase("lit", cakeInfo);
+  }
+
+  function cutCake() {
+    if (cakePhase !== "blown" && cakePhase !== "taken") return;
+    if (cake3dInstance) {
+      cake3dInstance.cutSlice();
+      return;
+    }
+    const left = cakeInfo.left - 1;
+    renderCakePhase("served", { left, sliceNumber: cakeInfo.total - left });
+  }
+
+  function takeSlice() {
+    if (cakePhase !== "served") return;
+    if (cake3dInstance) {
+      cake3dInstance.takeSlice();
+      return;
+    }
+    renderCakePhase(cakeInfo.left === 0 ? "empty" : "taken", { taken: cakeInfo.taken + 1 });
+  }
+
+  function resetCake() {
+    if (cake3dInstance) cake3dInstance.resetCake();
+    else renderCakePhase("lit", { taken: 0, left: cakeInfo.total, sliceNumber: 0 });
+  }
+
+  function renderCakePhase(phase, info) {
+    const active = document.activeElement;
+    const focusWasInStage = !active || active === document.body || (cakeStageEl && cakeStageEl.contains(active));
+    const prevTaken = cakeInfo.taken;
+
+    cakePhase = phase;
+    cakeInfo = Object.assign({}, cakeInfo, info || {});
+    const { taken, left, total, sliceNumber } = cakeInfo;
+
+    const inServe = ["cutting", "served", "taking", "taken", "empty"].includes(phase);
+    if (cakeControlsEl) cakeControlsEl.hidden = phase !== "lit";
+    if (cakeWishCardEl) cakeWishCardEl.hidden = phase !== "blown";
+    if (serveCardEl) serveCardEl.hidden = !inServe;
+
+    const hints = {
+      lit: config.cakeHint || "Geser ke samping untuk memutar kue, ketuk kuenya untuk meniup lilin.",
+      blown: cutCopy.afterBlowHint,
+      cutting: cutCopy.cuttingHint,
+      served: cutCopy.servedHint,
+      taking: cutCopy.servedHint,
+      taken: `Di kue masih ada ${left} potong lagi.`,
+      empty: `Semua ${total} potong tingkat atas sudah kamu ambil.`
+    };
+    if (cakeHintEl) cakeHintEl.textContent = hints[phase] || hints.lit;
+
+    if (inServe) {
+      const waitingSlice = phase === "cutting" || phase === "served" || phase === "taking";
+      const isFirst = sliceNumber <= 1;
+
+      if (waitingSlice) {
+        serveEyebrowEl.textContent = `Potongan ${sliceNumber} dari ${total}`;
+        serveTitleEl.textContent = isFirst ? cutCopy.firstSliceTitle : cutCopy.nextSliceTitle;
+        serveTextEl.textContent = isFirst ? cutCopy.firstSliceText : cutCopy.nextSliceText;
+      } else if (phase === "taken") {
+        serveEyebrowEl.textContent = `${taken} dari ${total} potong sudah diambil`;
+        serveTitleEl.textContent = cutCopy.takenTitle;
+        serveTextEl.textContent = `Potongannya sudah pindah ke piringmu. Di kue masih ada ${left} potong kalau mau nambah.`;
+      } else {
+        serveEyebrowEl.textContent = `${total} dari ${total} potong sudah diambil`;
+        serveTitleEl.textContent = cutCopy.emptyTitle;
+        serveTextEl.textContent = `Semua ${total} potong sudah pindah ke piringmu. Dua tingkat di bawahnya biar dibagi ke yang lain, ya.`;
+      }
+
+      takeSliceBtn.hidden = !waitingSlice;
+      const takeReady = phase === "served";
+      takeSliceBtn.setAttribute("aria-disabled", takeReady ? "false" : "true");
+      takeSliceBtn.textContent = phase === "cutting" ? "Lagi dipotong..." : "Ambil Kuenya";
+      cutAgainBtn.hidden = phase !== "taken";
+      serveNextLink.hidden = phase !== "taken" && phase !== "empty";
+      resetCakeBtn.hidden = phase !== "empty";
+
+      if (sliceSlotsEl) {
+        Array.from(sliceSlotsEl.children).forEach((slot, i) => {
+          slot.classList.toggle("is-taken", i < taken);
+          slot.classList.toggle("is-new", i < taken && i >= prevTaken);
+          slot.classList.toggle("is-serving", waitingSlice && i === taken);
+        });
+      }
+      if (sliceCountEl) {
+        sliceCountEl.textContent = `${taken} potong di piringmu, ${left} masih di kue.`;
+      }
+    }
+
+    // Kalau tombol aksi berikutnya ada di bawah layar, geser halaman secukupnya
+    const revealTarget = { blown: cutCakeBtn, served: takeSliceBtn, taken: cutAgainBtn, empty: serveNextLink }[phase];
+    if (revealTarget && !revealTarget.hidden) {
+      const rect = revealTarget.getBoundingClientRect();
+      const bottomLimit = window.innerHeight - (window.innerWidth < 720 ? 76 : 16);
+      if (rect.bottom > bottomLimit) {
+        window.scrollBy({
+          top: rect.bottom - bottomLimit + 12,
+          behavior: reducedMotionQuery.matches ? "auto" : "smooth"
+        });
+      }
+    }
+
+    if (!focusWasInStage) return;
+    const focusTarget = {
+      lit: blowCandlesBtn,
+      blown: cutCakeBtn,
+      served: takeSliceBtn,
+      taken: cutAgainBtn,
+      empty: serveNextLink
+    }[phase];
+    if (focusTarget && !focusTarget.hidden && phase !== "lit") {
+      focusTarget.focus({ preventScroll: true });
+    } else if (phase === "lit" && active && active !== document.body && blowCandlesBtn) {
+      blowCandlesBtn.focus({ preventScroll: true });
+    }
   }
 
   // 7. Halaman 3: Tumpukan Kertas Surat yang Bisa Digeser-Geser (Swipe / Drag)
@@ -600,7 +679,8 @@
         return;
       }
 
-      const ease = isDraggingEnv ? 0.34 : 0.14;
+      // Mengikuti jari dengan rapat dan cepat berhenti saat dilepas, supaya tidak terasa licin
+      const ease = isDraggingEnv ? 0.5 : 0.3;
       const dx = targetRotX - currentRotX;
       const dy = targetRotY - currentRotY;
 
@@ -654,8 +734,10 @@
       lastEnvY = event.clientY;
       totalEnvDrag += Math.hypot(dx, dy);
 
-      targetRotY += dx * 0.65;
-      targetRotX = Math.max(-46, Math.min(46, targetRotX - dy * 0.45));
+      // Gerakan kecil di awal diabaikan supaya amplop tidak goyang saat hanya diketuk
+      if (totalEnvDrag < 6) return;
+      targetRotY += dx * 0.36;
+      targetRotX = Math.max(-32, Math.min(32, targetRotX - dy * 0.26));
       requestRotationLoop();
     });
 
@@ -784,9 +866,6 @@
       envRafId = null;
     }
 
-    renderBloomPhotos();
-    renderMiniHearts();
-
     tiltEl.style.transform = "";
     if (envelopeShadowEl) envelopeShadowEl.style.transform = "";
     envelopeEl.setAttribute("aria-expanded", "true");
@@ -795,7 +874,7 @@
 
     if (reducedMotionQuery.matches) {
       overlayEl.classList.add("is-flap-back");
-      schedule(enterMainSite, 450);
+      schedule(showGreeting, 300);
       return;
     }
 
@@ -803,10 +882,22 @@
       overlayEl.classList.add("is-flap-back");
     }, 540);
 
-    // Otomatis langsung masuk ketemu Kue 3D Berdiri setelah 5 foto love mekar
-    schedule(() => {
+    // Setelah kartu naik dari amplop, pindah ke halaman ucapan
+    schedule(showGreeting, 1500);
+  }
+
+  // Halaman 2: hanya tulisan "Selamat Ulang Tahun, Nabilla" dan tombol Lanjut
+  function showGreeting() {
+    if (isOpened || !isOpening) return;
+    if (!greetingStageEl) {
       enterMainSite();
-    }, 2350);
+      return;
+    }
+    greetingStageEl.hidden = false;
+    overlayEl.classList.add("is-greeting");
+    schedule(() => {
+      greetingNextBtn?.focus({ preventScroll: true });
+    }, reducedMotionQuery.matches ? 60 : 1500);
   }
 
   function startEnvelopeOpening() {
@@ -857,15 +948,14 @@
     siteShellEl.classList.remove("is-visible");
     siteShellEl.setAttribute("aria-hidden", "true");
 
-    overlayEl.classList.remove("is-leaving", "is-opening", "is-flap-back");
+    overlayEl.classList.remove("is-leaving", "is-opening", "is-flap-back", "is-greeting");
+    if (greetingStageEl) greetingStageEl.hidden = true;
     overlayEl.setAttribute("aria-hidden", "false");
     envelopeEl.setAttribute("aria-expanded", "false");
     envelopeEl.classList.remove("is-grabbing");
     if (envelopeCardEl) envelopeCardEl.setAttribute("aria-hidden", "true");
 
     applyEnvelopeTransform();
-    renderBloomPhotos();
-    renderMiniHearts();
 
     schedule(() => {
       envelopeEl?.focus();
@@ -928,12 +1018,17 @@
       }
     });
 
+    greetingNextBtn?.addEventListener("click", enterMainSite);
     replayTopBtn?.addEventListener("click", replayEnvelope);
     replayBottomBtn?.addEventListener("click", replayEnvelope);
     musicToggleBtn?.addEventListener("click", toggleMusicPlayback);
 
     blowCandlesBtn?.addEventListener("click", blowOutCandles);
     relightCandlesBtn?.addEventListener("click", relightCandles);
+    cutCakeBtn?.addEventListener("click", cutCake);
+    cutAgainBtn?.addEventListener("click", cutCake);
+    takeSliceBtn?.addEventListener("click", takeSlice);
+    resetCakeBtn?.addEventListener("click", resetCake);
 
     paperPrevBtn?.addEventListener("click", () => stepPaperDeck(-1, 1));
     paperNextBtn?.addEventListener("click", () => stepPaperDeck(1, -1));
@@ -982,13 +1077,13 @@
         }
         if (event.key === "ArrowUp") {
           event.preventDefault();
-          targetRotX = Math.min(46, targetRotX + 15);
+          targetRotX = Math.min(32, targetRotX + 12);
           requestRotationLoop();
           return;
         }
         if (event.key === "ArrowDown") {
           event.preventDefault();
-          targetRotX = Math.max(-46, targetRotX - 15);
+          targetRotX = Math.max(-32, targetRotX - 12);
           requestRotationLoop();
           return;
         }
@@ -1013,9 +1108,6 @@
     });
 
     window.addEventListener("resize", () => {
-      if (!isOpening && !isOpened) {
-        renderBloomPhotos();
-      }
       cake3dInstance?.resize();
     });
   }
@@ -1023,8 +1115,6 @@
   // Inisialisasi awal
   bindTextContent();
   initMusicPlayer();
-  renderBloomPhotos();
-  renderMiniHearts();
   buildPaperDeck();
   renderHeroCollage();
   setupEnvelopeGrabAndRotate();

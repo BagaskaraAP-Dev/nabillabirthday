@@ -24,7 +24,7 @@ Reading this as: Personal birthday greeting web experience (QR-first) for a clos
 ## Dials & Levers
 - **ENERGY 2**: Warm and personal presence without loud gimmicks.
 - **RHYTHM 2**: Distinct compositional shift between the centered 3D envelope stage, the asymmetrical heart-photo Hero showcase, and the quiet narrow-measure editorial birthday letter.
-- **MOTION 3**: Choreographed 3D CSS envelope opening sequence (seal release -> heart-flap 3D `rotateX` unfold -> card rise -> curved bloom of 5 heart-shaped photo frames + finite floating mini hearts -> smooth transition to main page). No infinite loops after the choreography settles; full `prefers-reduced-motion` support.
+- **MOTION 3**: Choreographed 3D CSS envelope opening sequence (seal release -> heart-flap 3D `rotateX` unfold -> card rise -> greeting page with only "Selamat Ulang Tahun, [name]" and a Lanjut button -> main page). No infinite loops after the choreography settles; full `prefers-reduced-motion` support.
 
 ## Major Visual Decisions (R-31 One-Line Reasons)
 - **Color**: Warm Ivory canvas lets the Cotton White 3D envelope stand out cleanly while honoring the requested Ivory & Powder Blue palette at WCAG AA contrast.

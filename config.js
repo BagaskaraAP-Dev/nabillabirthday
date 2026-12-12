@@ -4,24 +4,42 @@
  */
 window.BIRTHDAY_CONFIG = {
   // Identitas penerima dan pengirim (ganti dengan nama asli)
-  recipientName: "[Nama Teman]",
-  senderName: "[Nama Kamu]",
-  birthdayDate: "[Tanggal Ulang Tahun]",
+  recipientName: "Nabilla",
+  senderName: "mooncrust.my.id",
+  birthdayDate: "13 Desember 2026",
 
   // Teks singkat di amplop pembuka
-  envelopeSubtitle: "Sebuah surat kecil untukmu",
+  envelopeSubtitle: "Sebuah surat kecil untuk Nabilla",
   envelopeHint: "Geser amplop untuk memutar. Pastikan volume aktif, lalu ketuk amplop untuk membuka.",
   cardPreviewTitle: "Selamat Ulang Tahun",
 
+  // Halaman 2 setelah amplop terbuka: hanya ucapan + nama penerima, lalu tombol Lanjut
+  greetingTitle: "Selamat Ulang Tahun,",
+  greetingButton: "Lanjut",
+
   // Halaman 2: "Ada sesuatu nih buat kamu" + Kue Ulang Tahun 3D Berdiri
   heroTitle: "Ada sesuatu nih buat kamu",
-  heroSubtitle: "Selamat Ulang Tahun, [Nama Teman]",
+  heroSubtitle: "Selamat Ulang Tahun, Nabilla",
   heroLead:
-    "Putar kuenya kalau mau lihat dari segala sisi, lalu pejamkan mata, buat satu harapan, dan ketuk kuenya untuk meniup semua lilinnya.",
-  cakeHint: "Geser kue 3D untuk memutar, atau ketuk kue untuk meniup 7 lilin.",
+    "Pejamkan mata, buat satu harapan, lalu ketuk kuenya untuk meniup semua lilin. Setelah itu potong kuenya dan ambil potongan pertama.",
+  cakeHint: "Geser ke samping untuk memutar kue, ketuk kuenya untuk meniup lilin.",
   cakeWishTitle: "Aamiin, selamat bertambah usia!",
   cakeWishText:
     "Semoga semua harapan baik yang baru saja kamu bisikkan pelan-pelan dikabulkan satu per satu tahun ini.",
+
+  // Potong kue dan ambil potongan (muncul setelah lilin ditiup).
+  // Tingkat paling atas kue dipotong jadi 8 potong.
+  cakeCut: {
+    afterBlowHint: "Lilinnya sudah padam. Sekarang potong kuenya.",
+    cuttingHint: "Kuenya lagi dipotong, tunggu sebentar.",
+    servedHint: "Potongannya sudah di piring. Ketuk kuenya atau tombol Ambil Kuenya.",
+    firstSliceTitle: "Potongan pertama buat kamu",
+    firstSliceText: "Yang ulang tahun selalu dapat potongan pertama. Ambil sebelum direbut yang lain.",
+    nextSliceTitle: "Satu potong lagi sudah siap",
+    nextSliceText: "Nambah boleh, hari ini kan hari kamu.",
+    takenTitle: "Selamat menikmati!",
+    emptyTitle: "Tingkat paling atas sudah habis"
+  },
 
   // Halaman 3: Tumpukan Kertas Surat yang Bisa Digeser-Geser (Swipe / Drag)
   // Kamu bisa menambah, mengubah, atau mengurangi lembar kertas di bawah ini.
@@ -30,7 +48,7 @@ window.BIRTHDAY_CONFIG = {
   letterPages: [
     {
       badge: "Lembar 1",
-      heading: "Untuk [Nama Teman],",
+      heading: "Untuk Nabilla,",
       body: "[Paragraf 1: Tulis pembuka ucapan ulang tahun dan rasa syukurmu mengenal dia di sini.]"
     },
     {
@@ -80,7 +98,7 @@ window.BIRTHDAY_CONFIG = {
     autoplayOnOpen: true
   },
 
-  // 5 Foto berbingkai hati (muncul saat amplop 3D dibuka & tampil di Hero)
+  // 5 Foto berbingkai hati (tampil di galeri Potongan Kenangan)
   // Cara pasang foto asli:
   // 1. Taruh foto di folder `assets/photos/` (misal: foto-1.jpg sampai foto-5.jpg)
   // 2. Isi nilai `src` di bawah, contoh: src: "assets/photos/foto-1.jpg"
