@@ -1,8 +1,20 @@
-Letakkan file lagu latar ulang tahun di folder ini, misalnya:
-- lagu-ultah.mp3
+Taruh file lagu untuk Kotak Lagu di folder ini dengan nama persis seperti ini:
 
-Format yang didukung browser HP dan desktop: .mp3 (paling direkomendasikan), .m4a, atau .ogg.
-Setelah file ditaruh di folder ini, buka `config.js` lalu isi bagian `music.src` menjadi:
-  src: "assets/audio/lagu-ultah.mp3"
+01-happy-birthday.mp3
+02-400-years.mp3
+03-adios.mp3
+04-serenade.mp3
+05-iris.mp3
+06-bare-minimum.mp3
+07-daylight.mp3
+08-treat-you-better.mp3
+09-about-you.mp3
+10-i-love-you-so.mp3
+11-merry-christmas-please-dont-call.mp3
+12-what-if-i-call.mp3
+13-to-the-bone.mp3
+14-multo.mp3
 
-Saat penerima mengetuk amplop 3D untuk membukanya, lagu akan otomatis mulai diputar dengan mulus dan bisa dijeda/diputar ulang lewat tombol di bagian atas halaman.
+Format .mp3 paling aman untuk HP dan laptop. Kalau namanya berbeda, ubah `src` lagu itu di config.js (bagian music.playlist).
+
+Lagu nomor 1 diputar otomatis saat kado diketuk. Setelah satu lagu selesai, lagu berikutnya diputar.
