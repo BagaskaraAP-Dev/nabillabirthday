@@ -99,45 +99,49 @@ window.BIRTHDAY_CONFIG = {
   },
 
   // 5 Foto berbingkai hati (tampil di galeri Potongan Kenangan)
-  // Cara pasang foto asli:
-  // 1. Taruh foto di folder `assets/photos/` (misal: foto-1.jpg sampai foto-5.jpg)
-  // 2. Isi nilai `src` di bawah, contoh: src: "assets/photos/foto-1.jpg"
-  // Selama `src` masih kosong (""), tampilan menampilkan placeholder jujur yang rapi.
+  // Foto ada di folder `picture/`. `focus` mengatur bagian foto yang tampil di dalam
+  // bingkai hati (posisi horizontal lalu vertikal, seperti CSS object-position).
+  // `caption` boleh diisi untuk keterangan di bawah foto; kalau kosong, keterangan tidak tampil.
   photos: [
     {
       id: 1,
-      src: "",
-      placeholderLabel: "[Foto 1]",
-      caption: "[Keterangan singkat momen 1]",
-      alt: "Foto kenangan 1"
+      src: "picture/pic1.jpeg",
+      focus: "54% 6%",
+      placeholderLabel: "Foto 1",
+      caption: "",
+      alt: "Foto kenangan Nabilla 1"
     },
     {
       id: 2,
-      src: "",
-      placeholderLabel: "[Foto 2]",
-      caption: "[Keterangan singkat momen 2]",
-      alt: "Foto kenangan 2"
+      src: "picture/pic2.jpeg",
+      focus: "50% 36%",
+      placeholderLabel: "Foto 2",
+      caption: "",
+      alt: "Foto kenangan Nabilla 2"
     },
     {
       id: 3,
-      src: "",
-      placeholderLabel: "[Foto 3]",
-      caption: "[Keterangan singkat momen 3]",
-      alt: "Foto kenangan 3"
+      src: "picture/pic3.jpeg",
+      focus: "69% 50%",
+      placeholderLabel: "Foto 3",
+      caption: "",
+      alt: "Foto kenangan Nabilla 3"
     },
     {
       id: 4,
-      src: "",
-      placeholderLabel: "[Foto 4]",
-      caption: "[Keterangan singkat momen 4]",
-      alt: "Foto kenangan 4"
+      src: "picture/pic4.jpeg",
+      focus: "82% 50%",
+      placeholderLabel: "Foto 4",
+      caption: "",
+      alt: "Foto kenangan Nabilla 4"
     },
     {
       id: 5,
-      src: "",
-      placeholderLabel: "[Foto 5]",
-      caption: "[Keterangan singkat momen 5]",
-      alt: "Foto kenangan 5"
+      src: "picture/pic5.jpeg",
+      focus: "83% 50%",
+      placeholderLabel: "Foto 5",
+      caption: "",
+      alt: "Foto kenangan Nabilla 5"
     }
   ]
 };

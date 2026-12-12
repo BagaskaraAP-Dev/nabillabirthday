@@ -225,6 +225,7 @@
       img.className = "heart-frame__img";
       img.src = photo.src;
       img.alt = photo.alt || photo.placeholderLabel || "Foto kenangan";
+      if (photo.focus) img.style.objectPosition = photo.focus;
       img.loading = "eager";
       img.addEventListener("error", () => {
         renderPlaceholder("Foto tidak ditemukan");
@@ -258,12 +259,13 @@
       btn.appendChild(createHeartFrameElement(photo));
       btn.addEventListener("click", () => openPhotoModal(idx, btn));
 
-      const caption = document.createElement("figcaption");
-      caption.className = "gallery-card__caption";
-      caption.textContent = photo.caption || photo.placeholderLabel || `Kenangan ${idx + 1}`;
-
       card.appendChild(btn);
-      card.appendChild(caption);
+      if (photo.caption) {
+        const caption = document.createElement("figcaption");
+        caption.className = "gallery-card__caption";
+        caption.textContent = photo.caption;
+        card.appendChild(caption);
+      }
       heroCollageEl.appendChild(card);
     });
   }

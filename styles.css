@@ -1667,6 +1667,8 @@ button {
 }
 
 .photo-modal__counter {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--ink-muted);
