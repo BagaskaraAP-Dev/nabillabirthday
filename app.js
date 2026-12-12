@@ -3,18 +3,16 @@
 
   const config = window.BIRTHDAY_CONFIG || {};
   const photos = Array.isArray(config.photos) ? config.photos : [];
-  const letterPages = Array.isArray(config.letterPages) ? config.letterPages : [];
+  const letterParagraphs = Array.isArray(config.letterParagraphs) ? config.letterParagraphs : [];
   const musicConfig = config.music || {};
   const giftConfig = config.gift || {};
   const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   // Referensi elemen utama
-  const overlayEl = document.getElementById("envelope-overlay");
-  const tiltEl = document.getElementById("envelope-tilt");
-  const envelopeEl = document.getElementById("envelope-3d");
-  const envelopeCardEl = document.getElementById("envelope-card");
-  const envelopeShadowEl = document.getElementById("envelope-shadow");
-  const greetingStageEl = document.getElementById("greeting-stage");
+  const overlayEl = document.getElementById("opening-overlay");
+  const giftBoxBtn = document.getElementById("gift-box-btn");
+  const confettiCanvas = document.getElementById("opening-confetti");
+  const greetingTitleEl = document.getElementById("greeting-title");
   const greetingNextBtn = document.getElementById("greeting-next-btn");
 
   const siteShellEl = document.getElementById("site-shell");
@@ -39,24 +37,38 @@
   const serveNextLink = document.getElementById("serve-next-link");
   const resetCakeBtn = document.getElementById("reset-cake-btn");
 
-  const paperDeckEl = document.getElementById("paper-deck");
-  const paperPrevBtn = document.getElementById("paper-prev-btn");
-  const paperNextBtn = document.getElementById("paper-next-btn");
-  const paperCounterEl = document.getElementById("paper-counter");
-
+  const giftModalEl = document.getElementById("gift-modal");
+  const giftCloseBtn = document.getElementById("gift-close-btn");
   const giftEyebrowEl = document.getElementById("gift-eyebrow");
-  const giftHeadingEl = document.getElementById("gift-heading");
+  const giftTitleEl = document.getElementById("gift-modal-title");
   const giftDescEl = document.getElementById("gift-desc");
-  const giftDanaBtnEl = document.getElementById("gift-dana-btn");
-  const giftBtnLabelEl = document.getElementById("gift-btn-label");
-  const giftNoteEl = document.getElementById("gift-note");
+  const giftOptionsEl = document.getElementById("gift-options");
+  const giftResultEl = document.getElementById("gift-result");
+  const giftResultTitleEl = document.getElementById("gift-result-title");
+  const giftResultTextEl = document.getElementById("gift-result-text");
+  const giftDanaLinkEl = document.getElementById("gift-dana-link");
+  const giftBackBtn = document.getElementById("gift-back-btn");
 
-  const heroCollageEl = document.getElementById("hero-collage");
   const replayTopBtn = document.getElementById("replay-top-btn");
-  const replayBottomBtn = document.getElementById("replay-bottom-btn");
   const audioEl = document.getElementById("bg-audio");
   const musicToggleBtn = document.getElementById("music-toggle-btn");
   const musicToggleLabel = document.getElementById("music-toggle-label");
+  const musicModalEl = document.getElementById("music-modal");
+  const musicCloseBtn = document.getElementById("music-close-btn");
+  const radioBoxEl = document.getElementById("radio-box");
+  const musicCoverEl = document.getElementById("music-cover");
+  const musicStatusLabelEl = document.getElementById("music-status-label");
+  const musicNowTitleEl = document.getElementById("music-now-title");
+  const musicNowArtistEl = document.getElementById("music-now-artist");
+  const musicSeekEl = document.getElementById("music-seek");
+  const musicTimeCurrentEl = document.getElementById("music-time-current");
+  const musicTimeTotalEl = document.getElementById("music-time-total");
+  const musicPrevBtn = document.getElementById("music-prev-btn");
+  const musicPlayBtn = document.getElementById("music-play-btn");
+  const musicNextBtn = document.getElementById("music-next-btn");
+  const musicPlaylistEl = document.getElementById("music-playlist");
+  const musicLyricsEl = document.getElementById("music-lyrics");
+  const musicTabs = Array.from(document.querySelectorAll(".music-tab"));
   const musicStatusBanner = document.getElementById("music-status-banner");
 
   const modalEl = document.getElementById("photo-modal");
@@ -67,8 +79,12 @@
   const modalPrevBtn = document.getElementById("modal-prev-btn");
   const modalNextBtn = document.getElementById("modal-next-btn");
 
+  const letterModalEl = document.getElementById("letter-modal");
+  const letterCloseBtn = document.getElementById("letter-close-btn");
+  const letterPaperEl = document.getElementById("letter-paper");
+  const letterBodyEl = document.getElementById("letter-body");
+
   let isOpening = false;
-  let isAligningBeforeOpen = false;
   let isOpened = false;
   let cake3dInstance = null;
   // lit -> blown -> cutting -> served -> taking -> taken / empty
@@ -90,27 +106,14 @@
   );
   let activeTimers = [];
   let statusBannerTimer = null;
-  let hasMusicSource = false;
+  let lastMusicTrigger = null;
   let activeModalIndex = 0;
   let lastTriggerButton = null;
-
-  // State rotasi 3D amplop (tahan, geser, bolak-balik 360 derajat)
-  let currentRotX = 7;
-  let currentRotY = -8;
-  let targetRotX = 7;
-  let targetRotY = -8;
-  let isDraggingEnv = false;
-  let envPointerId = null;
-  let lastEnvX = 0;
-  let lastEnvY = 0;
-  let totalEnvDrag = 0;
-  let suppressNextEnvClick = false;
-  let envRafId = null;
+  let lastLetterTrigger = null;
+  let lastGiftTrigger = null;
+  let giftRedirectTimer = null;
 
   // State tumpukan kertas surat yang bisa digeser-geser (Halaman 3)
-  let activePaperIndex = 0;
-  let isPaperAnimating = false;
-
   function clearActiveTimers() {
     activeTimers.forEach((id) => window.clearTimeout(id));
     activeTimers = [];
@@ -135,28 +138,25 @@
       document.title = `Selamat Ulang Tahun, ${config.recipientName}`;
     }
 
-    // Bind bagian Hadiah DANA buat Beli Sancha
-    if (giftEyebrowEl && giftConfig.eyebrow) giftEyebrowEl.textContent = giftConfig.eyebrow;
-    if (giftHeadingEl && giftConfig.title) giftHeadingEl.textContent = giftConfig.title;
-    if (giftDescEl && giftConfig.description) giftDescEl.textContent = giftConfig.description;
-    if (giftBtnLabelEl && giftConfig.buttonLabel) giftBtnLabelEl.textContent = giftConfig.buttonLabel;
+    // Dua foto pertama ikut tersimpan di dalam kotak kado
+    document.querySelectorAll("[data-box-photo]").forEach((img) => {
+      const photo = photos[Number(img.getAttribute("data-box-photo"))];
+      if (photo && photo.src) img.setAttribute("href", photo.src);
+    });
 
-    const danaUrl = typeof giftConfig.danaUrl === "string" ? giftConfig.danaUrl.trim() : "";
-    if (giftDanaBtnEl) {
-      if (danaUrl !== "") {
-        giftDanaBtnEl.setAttribute("href", danaUrl);
-        giftDanaBtnEl.setAttribute("target", "_blank");
-        giftDanaBtnEl.setAttribute("rel", "noopener noreferrer");
-        if (giftNoteEl) giftNoteEl.hidden = true;
-      } else {
-        giftDanaBtnEl.setAttribute("href", "#hadiah");
-        giftDanaBtnEl.removeAttribute("target");
-        if (giftNoteEl && giftConfig.note) {
-          giftNoteEl.textContent = giftConfig.note;
-          giftNoteEl.hidden = false;
-        }
-      }
-    }
+    // Teks kotak love dan dua pilihan hadiahnya
+    if (giftEyebrowEl && giftConfig.eyebrow) giftEyebrowEl.textContent = giftConfig.eyebrow;
+    if (giftTitleEl && giftConfig.title) giftTitleEl.textContent = giftConfig.title;
+    if (giftDescEl && giftConfig.description) giftDescEl.textContent = giftConfig.description;
+    const options = Array.isArray(giftConfig.options) ? giftConfig.options : [];
+    document.querySelectorAll("[data-gift-option]").forEach((btn) => {
+      const option = options[Number(btn.getAttribute("data-gift-option"))];
+      if (!option) return;
+      const titleEl = btn.querySelector(".gift-option__title");
+      const descEl = btn.querySelector(".gift-option__desc");
+      if (titleEl && option.title) titleEl.textContent = option.title;
+      if (descEl && option.description) descEl.textContent = option.description;
+    });
   }
 
   // 2. Pembuat bingkai foto berbentuk hati bertepi merah
@@ -239,37 +239,6 @@
     return wrapper;
   }
 
-  // 5. Galeri Foto Kenangan Berbingkai Hati
-  function renderHeroCollage() {
-    if (!heroCollageEl) return;
-    heroCollageEl.innerHTML = "";
-
-    photos.forEach((photo, idx) => {
-      const card = document.createElement("figure");
-      card.className = "gallery-card";
-      card.style.margin = "0";
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "hero-heart-btn";
-      btn.setAttribute(
-        "aria-label",
-        `Lihat ${photo.placeholderLabel || `Foto ${idx + 1}`} lebih besar`
-      );
-      btn.appendChild(createHeartFrameElement(photo));
-      btn.addEventListener("click", () => openPhotoModal(idx, btn));
-
-      card.appendChild(btn);
-      if (photo.caption) {
-        const caption = document.createElement("figcaption");
-        caption.className = "gallery-card__caption";
-        caption.textContent = photo.caption;
-        card.appendChild(caption);
-      }
-      heroCollageEl.appendChild(card);
-    });
-  }
-
   // 6. Halaman 2: Meja kue 3D (Three.js WebGL): tiup lilin, potong, ambil
   function initCake3DScene() {
     if (cake3dInstance || !cake3dCanvasEl || !cake3dViewportEl) return;
@@ -279,9 +248,16 @@
         canvas: cake3dCanvasEl,
         container: cake3dViewportEl,
         reducedMotion: reducedMotionQuery.matches,
+        photos,
         onTapCake: handleCakeTap,
+        onTapPhoto: (index) => openPhotoModal(index, null),
+        onTapLetter: () => openLetter(null),
+        onTapGift: () => openGift(null),
+        onTapRadio: () => openMusic(null),
         onPhaseChange: renderCakePhase
       });
+      // Layar radio di meja langsung menampilkan lagu yang sedang diputar
+      if (cake3dInstance) syncMusicUi();
     }
 
     if (!cake3dInstance) {
@@ -444,333 +420,19 @@
     }
   }
 
-  // 7. Halaman 3: Tumpukan Kertas Surat yang Bisa Digeser-Geser (Swipe / Drag)
-  function buildPaperDeck() {
-    if (!paperDeckEl) return;
-    paperDeckEl.innerHTML = "";
-
-    const pages = letterPages.length > 0
-      ? letterPages
-      : [{ badge: "Lembar 1", heading: `Untuk ${config.recipientName || "[Nama Teman]"},`, body: "[Isi surat di config.js]" }];
-
-    const svgNS = "http://www.w3.org/2000/svg";
-
-    pages.forEach((page, idx) => {
-      const sheet = document.createElement("article");
-      sheet.className = "paper-sheet";
-      sheet.dataset.pageIndex = String(idx);
-
-      const topRow = document.createElement("div");
-      topRow.className = "paper-sheet__top";
-
-      const badge = document.createElement("span");
-      badge.className = "paper-sheet__badge";
-      badge.textContent = page.badge || `Lembar ${idx + 1}`;
-
-      const seal = document.createElementNS(svgNS, "svg");
-      seal.setAttribute("viewBox", "0 0 24 22");
-      seal.setAttribute("width", "20");
-      seal.setAttribute("height", "18");
-      seal.setAttribute("aria-hidden", "true");
-      const sealPath = document.createElementNS(svgNS, "path");
-      sealPath.setAttribute(
-        "d",
-        "M12 20.5C11.5 20.1 2 14.2 1 7.6C0.3 3.2 3.8 0.5 7.5 1C9.8 1.3 11.3 2.9 12 4.6C12.7 2.9 14.2 1.3 16.5 1C20.2 0.5 23.7 3.2 23 7.6C22 14.2 12.5 20.1 12 20.5Z"
-      );
-      sealPath.setAttribute("fill", "#C42F44");
-      sealPath.setAttribute("stroke", "#8E1B2B");
-      sealPath.setAttribute("stroke-width", "1.3");
-      seal.appendChild(sealPath);
-
-      topRow.appendChild(badge);
-      topRow.appendChild(seal);
-
-      const mainBox = document.createElement("div");
-      const heading = document.createElement("h3");
-      heading.className = "paper-sheet__heading";
-      heading.textContent = page.heading || "";
-
-      const body = document.createElement("p");
-      body.className = "paper-sheet__body";
-      body.textContent = page.body || "";
-
-      mainBox.appendChild(topRow);
-      mainBox.appendChild(heading);
-      mainBox.appendChild(body);
-
-      const footer = document.createElement("footer");
-      footer.className = "paper-sheet__footer";
-
-      const cue = document.createElement("span");
-      cue.className = "paper-sheet__swipe-cue";
-      cue.textContent = idx < pages.length - 1 ? "Geser kertas untuk lanjut" : "Geser lagi untuk ulang dari awal";
-      footer.appendChild(cue);
-
-      if (page.isSignature || idx === pages.length - 1) {
-        const sign = document.createElement("div");
-        sign.className = "paper-sheet__signoff";
-
-        const closing = document.createElement("p");
-        closing.className = "paper-sheet__closing";
-        closing.textContent = config.letterClosing || "Dengan hangat,";
-
-        const sender = document.createElement("p");
-        sender.className = "paper-sheet__sender";
-        sender.textContent = config.senderName || "[Nama Kamu]";
-
-        sign.appendChild(closing);
-        sign.appendChild(sender);
-        footer.appendChild(sign);
-      }
-
-      sheet.appendChild(mainBox);
-      sheet.appendChild(footer);
-      attachPaperDrag(sheet);
-      paperDeckEl.appendChild(sheet);
+  // 7. Isi kertas surat dari config.js
+  function buildLetter() {
+    if (!letterBodyEl) return;
+    letterBodyEl.innerHTML = "";
+    const paragraphs = letterParagraphs.filter((text) => typeof text === "string" && text.trim() !== "");
+    const list = paragraphs.length > 0 ? paragraphs : ["Isi surat belum ditulis. Tambahkan paragrafnya di config.js (letterParagraphs)."];
+    list.forEach((text) => {
+      const p = document.createElement("p");
+      p.textContent = text.trim();
+      letterBodyEl.appendChild(p);
     });
-
-    updatePaperDeckPositions();
   }
 
-  function updatePaperDeckPositions() {
-    if (!paperDeckEl) return;
-    const sheets = Array.from(paperDeckEl.querySelectorAll(".paper-sheet"));
-    const total = sheets.length;
-    if (total === 0) return;
-
-    sheets.forEach((sheet, idx) => {
-      const offset = (idx - activePaperIndex + total) % total;
-      sheet.classList.remove(
-        "paper-sheet--active",
-        "paper-sheet--next",
-        "paper-sheet--third",
-        "paper-sheet--hidden",
-        "is-dragging"
-      );
-      sheet.style.transform = "";
-      sheet.style.opacity = "";
-
-      if (offset === 0) {
-        sheet.classList.add("paper-sheet--active");
-        sheet.setAttribute("aria-hidden", "false");
-      } else if (offset === 1) {
-        sheet.classList.add("paper-sheet--next");
-        sheet.setAttribute("aria-hidden", "true");
-      } else if (offset === 2) {
-        sheet.classList.add("paper-sheet--third");
-        sheet.setAttribute("aria-hidden", "true");
-      } else {
-        sheet.classList.add("paper-sheet--hidden");
-        sheet.setAttribute("aria-hidden", "true");
-      }
-    });
-
-    if (paperCounterEl) {
-      paperCounterEl.textContent = `${activePaperIndex + 1} / ${total}`;
-    }
-  }
-
-  function stepPaperDeck(delta, exitDirection = 0) {
-    if (!paperDeckEl || isPaperAnimating) return;
-    const sheets = Array.from(paperDeckEl.querySelectorAll(".paper-sheet"));
-    const total = sheets.length;
-    if (total <= 1) return;
-
-    const currentSheet = sheets[activePaperIndex];
-    const dir = exitDirection !== 0 ? exitDirection : delta > 0 ? -1 : 1;
-
-    if (reducedMotionQuery.matches) {
-      activePaperIndex = (activePaperIndex + delta + total) % total;
-      updatePaperDeckPositions();
-      return;
-    }
-
-    isPaperAnimating = true;
-    currentSheet.style.transition = "transform 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 260ms ease";
-    currentSheet.style.transform = `translate3d(${dir * 320}px, -12px, 0) rotate(${dir * 13}deg)`;
-    currentSheet.style.opacity = "0";
-
-    schedule(() => {
-      currentSheet.style.transition = "";
-      activePaperIndex = (activePaperIndex + delta + total) % total;
-      updatePaperDeckPositions();
-      isPaperAnimating = false;
-    }, 260);
-  }
-
-  function attachPaperDrag(sheet) {
-    let dragging = false;
-    let pointerId = null;
-    let startX = 0;
-    let startY = 0;
-    let dx = 0;
-
-    sheet.addEventListener("pointerdown", (event) => {
-      if (!sheet.classList.contains("paper-sheet--active") || isPaperAnimating) return;
-      if (event.button !== 0 && event.pointerType === "mouse") return;
-      dragging = true;
-      pointerId = event.pointerId;
-      startX = event.clientX;
-      startY = event.clientY;
-      dx = 0;
-      sheet.classList.add("is-dragging");
-      try {
-        sheet.setPointerCapture(event.pointerId);
-      } catch (_) {
-        // Fallback aman
-      }
-    });
-
-    sheet.addEventListener("pointermove", (event) => {
-      if (!dragging || event.pointerId !== pointerId) return;
-      dx = event.clientX - startX;
-      const dy = (event.clientY - startY) * 0.22;
-      const rot = Math.max(-16, Math.min(16, dx * 0.05));
-      sheet.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${rot.toFixed(2)}deg)`;
-    });
-
-    const release = (event) => {
-      if (!dragging || event.pointerId !== pointerId) return;
-      dragging = false;
-      pointerId = null;
-      sheet.classList.remove("is-dragging");
-      try {
-        if (sheet.hasPointerCapture(event.pointerId)) {
-          sheet.releasePointerCapture(event.pointerId);
-        }
-      } catch (_) {
-        // Abaikan
-      }
-
-      if (Math.abs(dx) >= 62) {
-        // Geser ke kiri -> lembar berikutnya; geser ke kanan -> lembar sebelumnya
-        const delta = dx < 0 ? 1 : -1;
-        stepPaperDeck(delta, dx < 0 ? -1 : 1);
-      } else {
-        sheet.style.transform = "";
-      }
-    };
-
-    sheet.addEventListener("pointerup", release);
-    sheet.addEventListener("pointercancel", release);
-  }
-
-  // 8. Kontrol 3D Amplop Pembuka: tahan & geser untuk memutar/membolak-balik 360 derajat
-  function normalizeDegrees(deg) {
-    let a = ((deg % 360) + 360) % 360;
-    if (a > 180) a -= 360;
-    return a;
-  }
-
-  function applyEnvelopeTransform() {
-    if (!tiltEl || isOpening) return;
-    tiltEl.style.transform = `rotateX(${currentRotX.toFixed(2)}deg) rotateY(${currentRotY.toFixed(2)}deg)`;
-
-    if (envelopeShadowEl) {
-      const cosY = Math.abs(Math.cos((currentRotY * Math.PI) / 180));
-      const scaleX = (0.35 + cosY * 0.65).toFixed(3);
-      envelopeShadowEl.style.transform = `translateZ(-28px) scaleX(${scaleX})`;
-    }
-  }
-
-  function requestRotationLoop() {
-    if (envRafId !== null) return;
-    const tick = () => {
-      if (isOpening || isOpened) {
-        envRafId = null;
-        return;
-      }
-
-      // Mengikuti jari dengan rapat dan cepat berhenti saat dilepas, supaya tidak terasa licin
-      const ease = isDraggingEnv ? 0.5 : 0.3;
-      const dx = targetRotX - currentRotX;
-      const dy = targetRotY - currentRotY;
-
-      currentRotX += dx * ease;
-      currentRotY += dy * ease;
-
-      const settled = !isDraggingEnv && Math.abs(dx) < 0.08 && Math.abs(dy) < 0.08;
-      if (settled) {
-        currentRotX = targetRotX;
-        currentRotY = targetRotY;
-        applyEnvelopeTransform();
-        envRafId = null;
-        return;
-      }
-
-      applyEnvelopeTransform();
-      envRafId = window.requestAnimationFrame(tick);
-    };
-
-    envRafId = window.requestAnimationFrame(tick);
-  }
-
-  function setupEnvelopeGrabAndRotate() {
-    if (!envelopeEl) return;
-    applyEnvelopeTransform();
-
-    envelopeEl.addEventListener("pointerdown", (event) => {
-      if (isOpening || isOpened || isAligningBeforeOpen) return;
-      if (event.button !== 0 && event.pointerType === "mouse") return;
-
-      isDraggingEnv = true;
-      envPointerId = event.pointerId;
-      lastEnvX = event.clientX;
-      lastEnvY = event.clientY;
-      totalEnvDrag = 0;
-      envelopeEl.classList.add("is-grabbing");
-
-      try {
-        envelopeEl.setPointerCapture(event.pointerId);
-      } catch (_) {
-        // Fallback aman
-      }
-      requestRotationLoop();
-    });
-
-    envelopeEl.addEventListener("pointermove", (event) => {
-      if (!isDraggingEnv || event.pointerId !== envPointerId) return;
-      const dx = event.clientX - lastEnvX;
-      const dy = event.clientY - lastEnvY;
-      lastEnvX = event.clientX;
-      lastEnvY = event.clientY;
-      totalEnvDrag += Math.hypot(dx, dy);
-
-      // Gerakan kecil di awal diabaikan supaya amplop tidak goyang saat hanya diketuk
-      if (totalEnvDrag < 6) return;
-      targetRotY += dx * 0.36;
-      targetRotX = Math.max(-32, Math.min(32, targetRotX - dy * 0.26));
-      requestRotationLoop();
-    });
-
-    const endDrag = (event) => {
-      if (!isDraggingEnv || event.pointerId !== envPointerId) return;
-      isDraggingEnv = false;
-      envPointerId = null;
-      envelopeEl.classList.remove("is-grabbing");
-
-      try {
-        if (envelopeEl.hasPointerCapture(event.pointerId)) {
-          envelopeEl.releasePointerCapture(event.pointerId);
-        }
-      } catch (_) {
-        // Abaikan
-      }
-
-      if (totalEnvDrag > 8) {
-        suppressNextEnvClick = true;
-        schedule(() => {
-          suppressNextEnvClick = false;
-        }, 80);
-      }
-      requestRotationLoop();
-    };
-
-    envelopeEl.addEventListener("pointerup", endDrag);
-    envelopeEl.addEventListener("pointercancel", endDrag);
-  }
-
-  // 9. Pemutar lagu latar (langsung hidup saat amplop diketuk / tekan Enter)
   function showMusicStatus(message) {
     if (!musicStatusBanner) return;
     musicStatusBanner.textContent = message;
@@ -781,71 +443,474 @@
     }, 3600);
   }
 
-  function updateMusicButton(isPlaying) {
-    if (!musicToggleBtn || !musicToggleLabel) return;
-    musicToggleBtn.setAttribute("aria-pressed", String(isPlaying));
-    musicToggleLabel.textContent = isPlaying ? "Jeda" : "Lagu";
+  // 9. Kotak lagu: radio pink, daftar lagu, dan lirik (biasa atau LRC yang tersinkron)
+  const playlist = Array.isArray(musicConfig.playlist)
+    ? musicConfig.playlist.filter((song) => song && typeof song.title === "string" && song.title.trim() !== "")
+    : [];
+  let currentTrack = 0;
+  let lyricState = { timed: false, lines: [] };
+  let activeLyric = -1;
+  let isSeeking = false;
+  let wantsToPlay = false;
+  const missingTracks = new Set();
+
+  const BIRTHDAY_LOGO = `<svg viewBox="0 0 100 100" focusable="false">
+    <rect width="100" height="100" rx="14" fill="#FDE4EA" />
+    <path d="M14 20h72M14 80h72" stroke="#F2A3B6" stroke-width="3" stroke-dasharray="2 6" stroke-linecap="round" />
+    <text x="50" y="47" text-anchor="middle" font-family="Caveat, cursive" font-size="31" font-weight="600" fill="#C42F44">Happy</text>
+    <text x="50" y="70" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="21" font-weight="700" fill="#1F3247">Birthday</text>
+    <path d="M78 26c-.4-.3-5-3.2-5.5-6.5-.3-2.2 1.4-3.5 3.3-3.3 1.2.1 1.9.9 2.2 1.8.3-.9 1-1.7 2.2-1.8 1.9-.2 3.6 1.1 3.3 3.3-.5 3.3-5.1 6.2-5.5 6.5Z" fill="#C42F44" />
+  </svg>`;
+  const COVER_TINTS = [
+    ["#FDE4EA", "#F2A3B6"],
+    ["#E4EFF8", "#B9D3E8"],
+    ["#FFF1E4", "#F6C7A8"],
+    ["#F3E8FB", "#D9C2EE"]
+  ];
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   }
 
-  function initMusicPlayer() {
-    if (!audioEl) return;
-    const src = typeof musicConfig.src === "string" ? musicConfig.src.trim() : "";
-    if (src !== "") {
-      hasMusicSource = true;
-      audioEl.src = src;
-      audioEl.addEventListener("play", () => updateMusicButton(true));
-      audioEl.addEventListener("pause", () => updateMusicButton(false));
-      audioEl.addEventListener("error", () => {
-        hasMusicSource = false;
-        updateMusicButton(false);
-        showMusicStatus("File lagu tidak ditemukan. Cek alamat file di config.js.");
+  function coverMarkup(song, index) {
+    const logo = typeof song.logo === "string" ? song.logo.trim() : "";
+    if (logo === "birthday") return BIRTHDAY_LOGO;
+    if (logo !== "") return `<img src="${escapeHtml(logo)}" alt="" />`;
+    const [light, deep] = COVER_TINTS[index % COVER_TINTS.length];
+    const initial = escapeHtml(song.title.trim().charAt(0).toUpperCase());
+    return `<svg viewBox="0 0 100 100" focusable="false">
+      <rect width="100" height="100" rx="14" fill="${light}" />
+      <path d="M50 84C48 82.4 16 62.5 13 39.5 11 24.5 22 15 34.5 16.4 42.6 17.3 47.6 22.6 50 28.5 52.4 22.6 57.4 17.3 65.5 16.4 78 15 89 24.5 87 39.5 84 62.5 52 82.4 50 84Z" fill="${deep}" />
+      <text x="50" y="58" text-anchor="middle" font-family="'Cormorant Garamond', Georgia, serif" font-size="34" font-weight="700" fill="#1F3247">${initial}</text>
+    </svg>`;
+  }
+
+  function formatTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const m = Math.floor(seconds / 60);
+    const sec = Math.floor(seconds % 60);
+    return `${m}:${String(sec).padStart(2, "0")}`;
+  }
+
+  function parseLyrics(text) {
+    const lines = [];
+    let timed = false;
+    String(text || "")
+      .replace(/\r/g, "")
+      .split("\n")
+      .forEach((raw) => {
+        const trimmed = raw.trim();
+        if (/^\[[a-z]+:[^\]]*\]$/i.test(trimmed)) return; // tag info LRC seperti [ar:...]
+        const stamps = [...trimmed.matchAll(/\[(\d{1,2}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+        const content = trimmed.replace(/\[\d{1,2}:\d{1,2}(?:[.:]\d{1,3})?\]/g, "").trim();
+        if (stamps.length > 0) {
+          timed = true;
+          stamps.forEach((m) => lines.push({ time: Number(m[1]) * 60 + parseFloat(m[2].replace(":", ".")), text: content }));
+        } else {
+          lines.push({ time: null, text: content });
+        }
       });
-    } else {
-      hasMusicSource = false;
-      updateMusicButton(false);
+    while (lines.length && lines[0].text === "" && lines[0].time === null) lines.shift();
+    while (lines.length && lines[lines.length - 1].text === "" && lines[lines.length - 1].time === null) lines.pop();
+    if (timed) {
+      return { timed: true, lines: lines.filter((l) => l.time !== null).sort((a, b) => a.time - b.time) };
+    }
+    return { timed: false, lines };
+  }
+
+  function renderLyrics(song) {
+    if (!musicLyricsEl) return;
+    musicLyricsEl.innerHTML = "";
+    musicLyricsEl.scrollTop = 0;
+    activeLyric = -1;
+    lyricState = parseLyrics(song.lyrics);
+    musicLyricsEl.classList.toggle("is-synced", lyricState.timed);
+
+    if (lyricState.lines.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "lyrics-box__empty";
+      const msg = document.createElement("p");
+      msg.textContent = "Lirik lagu ini belum ditambahkan.";
+      const link = document.createElement("a");
+      link.className = "lyrics-box__search";
+      link.href = `https://www.google.com/search?q=${encodeURIComponent(`lirik ${song.title} ${song.artist || ""}`.trim())}`;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Cari liriknya";
+      empty.append(msg, link);
+      musicLyricsEl.appendChild(empty);
+      return;
+    }
+
+    lyricState.lines.forEach((line) => {
+      const p = document.createElement("p");
+      p.className = line.text === "" ? "lyrics-line lyrics-line--gap" : "lyrics-line";
+      p.textContent = line.text;
+      line.el = p;
+      musicLyricsEl.appendChild(p);
+    });
+  }
+
+  function updateLyricHighlight(time) {
+    if (!lyricState.timed || !musicLyricsEl) return;
+    let index = -1;
+    for (let i = 0; i < lyricState.lines.length; i++) {
+      if (lyricState.lines[i].time <= time + 0.2) index = i;
+      else break;
+    }
+    if (index === activeLyric) return;
+    if (activeLyric >= 0) lyricState.lines[activeLyric].el?.classList.remove("is-active");
+    activeLyric = index;
+    const line = index >= 0 ? lyricState.lines[index] : null;
+    if (line && line.el) {
+      line.el.classList.add("is-active");
+      // Gulir kotak lirik saja (bukan halaman) supaya baris aktif di tengah
+      const top = line.el.offsetTop - musicLyricsEl.clientHeight / 2 + line.el.clientHeight / 2;
+      musicLyricsEl.scrollTo({ top: Math.max(0, top), behavior: reducedMotionQuery.matches ? "auto" : "smooth" });
     }
   }
 
-  function tryStartMusicOnOpen() {
-    if (!audioEl || !hasMusicSource || musicConfig.autoplayOnOpen === false) return;
-    if (!audioEl.paused) return;
+  function renderPlaylist() {
+    if (!musicPlaylistEl) return;
+    musicPlaylistEl.innerHTML = "";
+    playlist.forEach((song, index) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "playlist__item";
+      btn.setAttribute("data-track", String(index));
+      btn.innerHTML = `
+        <span class="playlist__cover" aria-hidden="true">${coverMarkup(song, index)}</span>
+        <span class="playlist__text">
+          <span class="playlist__title">${escapeHtml(song.title)}</span>
+          <span class="playlist__artist">${escapeHtml(song.artist || "Nama penyanyi belum diisi")}</span>
+        </span>
+        <span class="playlist__bars" aria-hidden="true"><i></i><i></i><i></i></span>`;
+      btn.addEventListener("click", () => {
+        if (index === currentTrack && audioEl && audioEl.src) {
+          if (audioEl.paused) playCurrentTrack();
+          return;
+        }
+        loadTrack(index, true);
+      });
+      li.appendChild(btn);
+      musicPlaylistEl.appendChild(li);
+    });
+  }
+
+  function syncMusicUi() {
+    const song = playlist[currentTrack];
+    // File yang gagal dimuat tidak membuat audio berstatus jeda, jadi dicek juga lewat audioEl.error.
+    // "Sedang diputar" baru tampil kalau datanya sudah cukup untuk berbunyi.
+    const active = !!audioEl && !audioEl.paused && !audioEl.ended && !audioEl.error && !missingTracks.has(currentTrack);
+    const playing = active && audioEl.readyState >= 3;
+    musicModalEl?.classList.toggle("is-playing", playing);
+    radioBoxEl?.classList.toggle("is-playing", playing);
+    musicToggleBtn?.classList.toggle("is-playing", playing);
+    if (musicToggleLabel) musicToggleLabel.textContent = "Lagu";
+    musicPlayBtn?.setAttribute("aria-label", active ? "Jeda lagu" : "Putar lagu");
+    musicModalEl?.classList.toggle("is-active", active);
+    if (musicStatusLabelEl) {
+      musicStatusLabelEl.textContent = song && missingTracks.has(currentTrack)
+        ? "File lagu belum ada"
+        : playing ? "Sedang diputar" : active ? "Memuat lagu..." : "Dijeda";
+    }
+    document.querySelectorAll(".playlist__item").forEach((btn) => {
+      const isCurrent = Number(btn.getAttribute("data-track")) === currentTrack;
+      if (isCurrent) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    });
+    if (song) cake3dInstance?.setMusicState?.({ playing, title: song.title, artist: song.artist || "" });
+  }
+
+  function loadTrack(index, autoplay) {
+    if (!audioEl || playlist.length === 0) return;
+    currentTrack = (index + playlist.length) % playlist.length;
+    const song = playlist[currentTrack];
+    const src = typeof song.src === "string" ? song.src.trim() : "";
+
+    wantsToPlay = false;
+    audioEl.src = src;
+    if (musicNowTitleEl) musicNowTitleEl.textContent = song.title;
+    if (musicNowArtistEl) musicNowArtistEl.textContent = song.artist || "";
+    if (musicCoverEl) musicCoverEl.innerHTML = coverMarkup(song, currentTrack);
+    if (musicSeekEl) musicSeekEl.value = "0";
+    if (musicTimeCurrentEl) musicTimeCurrentEl.textContent = "0:00";
+    if (musicTimeTotalEl) musicTimeTotalEl.textContent = "0:00";
+    renderLyrics(song);
+
+    if ("mediaSession" in navigator && typeof window.MediaMetadata === "function") {
+      navigator.mediaSession.metadata = new window.MediaMetadata({ title: song.title, artist: song.artist || "Kotak Lagu" });
+    }
+    syncMusicUi();
+    if (autoplay) playCurrentTrack();
+  }
+
+  function playCurrentTrack() {
+    if (!audioEl || playlist.length === 0) return;
+    const song = playlist[currentTrack];
+    if (!song.src || missingTracks.has(currentTrack)) {
+      showMusicStatus(`File lagu "${song.title}" belum ada. Taruh di ${song.src || "assets/audio/"}.`);
+      syncMusicUi();
+      return;
+    }
+    wantsToPlay = true;
     const playPromise = audioEl.play();
     if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(() => {
-        updateMusicButton(false);
-      });
+      playPromise.catch(() => syncMusicUi());
     }
   }
 
   function toggleMusicPlayback() {
     if (!audioEl) return;
-    if (!hasMusicSource) {
-      showMusicStatus("Lagu belum dipasang. Taruh file .mp3 di assets/audio/ lalu isi di config.js.");
-      return;
+    if (audioEl.paused) playCurrentTrack();
+    else audioEl.pause();
+  }
+
+  function initMusicPlayer() {
+    if (!audioEl) return;
+    renderPlaylist();
+
+    audioEl.addEventListener("play", syncMusicUi);
+    audioEl.addEventListener("playing", syncMusicUi);
+    audioEl.addEventListener("waiting", syncMusicUi);
+    audioEl.addEventListener("canplay", syncMusicUi);
+    audioEl.addEventListener("pause", syncMusicUi);
+    audioEl.addEventListener("ended", () => loadTrack(currentTrack + 1, true));
+    // File lagu baru diambil saat diputar (preload="none"), jadi file yang belum ada ketahuan di sini
+    audioEl.addEventListener("error", () => {
+      if (!audioEl.getAttribute("src")) return;
+      missingTracks.add(currentTrack);
+      audioEl.pause();
+      if (wantsToPlay) {
+        const song = playlist[currentTrack];
+        showMusicStatus(`File lagu "${song.title}" belum ada. Taruh di ${song.src}.`);
+      }
+      wantsToPlay = false;
+      syncMusicUi();
+    });
+    audioEl.addEventListener("loadedmetadata", () => {
+      if (musicTimeTotalEl) musicTimeTotalEl.textContent = formatTime(audioEl.duration);
+    });
+    audioEl.addEventListener("timeupdate", () => {
+      const duration = audioEl.duration;
+      if (!isSeeking && musicSeekEl && Number.isFinite(duration) && duration > 0) {
+        musicSeekEl.value = String((audioEl.currentTime / duration) * 100);
+      }
+      if (!isSeeking && musicTimeCurrentEl) musicTimeCurrentEl.textContent = formatTime(audioEl.currentTime);
+      updateLyricHighlight(audioEl.currentTime);
+    });
+
+    musicSeekEl?.addEventListener("input", () => {
+      isSeeking = true;
+      const duration = audioEl.duration;
+      if (Number.isFinite(duration) && musicTimeCurrentEl) {
+        musicTimeCurrentEl.textContent = formatTime((Number(musicSeekEl.value) / 100) * duration);
+      }
+    });
+    musicSeekEl?.addEventListener("change", () => {
+      const duration = audioEl.duration;
+      if (Number.isFinite(duration) && duration > 0) {
+        audioEl.currentTime = (Number(musicSeekEl.value) / 100) * duration;
+        activeLyric = -2;
+        updateLyricHighlight(audioEl.currentTime);
+      }
+      isSeeking = false;
+    });
+
+    musicPlayBtn?.addEventListener("click", toggleMusicPlayback);
+    musicNextBtn?.addEventListener("click", () => loadTrack(currentTrack + 1, true));
+    musicPrevBtn?.addEventListener("click", () => {
+      if (audioEl.currentTime > 3) {
+        audioEl.currentTime = 0;
+        return;
+      }
+      loadTrack(currentTrack - 1, true);
+    });
+
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler("play", playCurrentTrack);
+        navigator.mediaSession.setActionHandler("pause", () => audioEl.pause());
+        navigator.mediaSession.setActionHandler("nexttrack", () => loadTrack(currentTrack + 1, true));
+        navigator.mediaSession.setActionHandler("previoustrack", () => loadTrack(currentTrack - 1, true));
+      } catch (_) {
+        // Sebagian browser belum mendukung semua tombol media
+      }
     }
 
-    if (audioEl.paused) {
-      const playPromise = audioEl.play();
-      if (playPromise && typeof playPromise.catch === "function") {
-        playPromise.catch(() => {
-          showMusicStatus("Lagu gagal diputar di browser ini. Coba ketuk sekali lagi.");
-        });
-      }
-    } else {
-      audioEl.pause();
+    loadTrack(0, false);
+  }
+
+  // Lagu pertama (Happy Birthday) diputar tepat pada ketukan kotak kado supaya tidak diblokir browser HP
+  function tryStartMusicOnOpen() {
+    if (!audioEl || playlist.length === 0 || musicConfig.autoplayOnOpen === false) return;
+    if (!audioEl.paused) return;
+    if (currentTrack !== 0) loadTrack(0, false);
+    const song = playlist[0];
+    if (!song.src || missingTracks.has(0)) return;
+    wantsToPlay = true;
+    const playPromise = audioEl.play();
+    if (playPromise && typeof playPromise.catch === "function") playPromise.catch(() => syncMusicUi());
+  }
+
+  function selectMusicTab(tab) {
+    musicTabs.forEach((t) => {
+      const selected = t === tab;
+      t.setAttribute("aria-selected", String(selected));
+      t.tabIndex = selected ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !selected;
+    });
+    if (tab.id === "music-tab-lyrics") {
+      activeLyric = -2;
+      updateLyricHighlight(audioEl ? audioEl.currentTime : 0);
     }
   }
 
-  // 10. Koreografi Buka Amplop -> Musik Hidup -> Langsung Masuk ke Kue 3D Berdiri
+  function openMusic(trigger) {
+    if (!musicModalEl) return;
+    closePhotoModal();
+    closeLetter();
+    closeGift();
+    lastMusicTrigger = trigger || null;
+    musicModalEl.hidden = false;
+    musicModalEl.classList.remove("is-playing-in");
+    void musicModalEl.offsetWidth;
+    musicModalEl.classList.add("is-playing-in");
+    syncModalOpenClass();
+    syncMusicUi();
+    musicModalEl.querySelector(".music-modal__dialog")?.focus({ preventScroll: true });
+    // Gulir daftar ke lagu yang sedang diputar
+    const current = musicPlaylistEl?.querySelector('[aria-current="true"]');
+    const panel = document.getElementById("music-panel-list");
+    if (current && panel && !panel.hidden) {
+      const list = musicPlaylistEl;
+      list.scrollTop = Math.max(0, current.parentElement.offsetTop - list.clientHeight / 2 + current.clientHeight / 2);
+    }
+  }
+
+  function closeMusic() {
+    if (!musicModalEl || musicModalEl.hidden) return;
+    musicModalEl.hidden = true;
+    syncModalOpenClass();
+    if (lastMusicTrigger && typeof lastMusicTrigger.focus === "function") lastMusicTrigger.focus();
+    lastMusicTrigger = null;
+  }
+
+  // 10. Konfeti kanvas untuk pembuka kado (berjalan sekali, lalu berhenti sendiri)
+  const confetti = (() => {
+    const colors = ["#C42F44", "#B9D3E8", "#4A6B8A", "#E8A0AA", "#8E1B2B", "#8FB2CF"];
+    let pieces = [];
+    let rafId = null;
+    let lastTime = 0;
+    const ctx = confettiCanvas ? confettiCanvas.getContext("2d") : null;
+
+    function resizeCanvas() {
+      if (!confettiCanvas || !ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      confettiCanvas.width = Math.round(window.innerWidth * dpr);
+      confettiCanvas.height = Math.round(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function addPiece(x, y, vx, vy) {
+      pieces.push({
+        x,
+        y,
+        vx,
+        vy,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 12,
+        w: 6 + Math.random() * 6,
+        h: 8 + Math.random() * 8,
+        round: Math.random() < 0.25,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const height = window.innerHeight;
+      ctx.clearRect(0, 0, window.innerWidth, height);
+      pieces = pieces.filter((p) => p.y < height + 40);
+      pieces.forEach((p) => {
+        p.vy += 980 * dt;
+        p.vx *= 1 - 1.4 * dt;
+        p.vy *= 1 - 0.9 * dt;
+        p.wobble += dt * 6;
+        p.x += (p.vx + Math.sin(p.wobble) * 30) * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vr * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.round) {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.wobble)));
+        }
+        ctx.restore();
+      });
+      if (pieces.length > 0) {
+        rafId = window.requestAnimationFrame(frame);
+      } else {
+        rafId = null;
+        ctx.clearRect(0, 0, window.innerWidth, height);
+      }
+    }
+
+    function start() {
+      if (rafId === null && ctx) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    }
+
+    return {
+      burst(x, y, count) {
+        if (!ctx || reducedMotionQuery.matches) return;
+        resizeCanvas();
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
+          const speed = 620 + Math.random() * 620;
+          addPiece(x, y, Math.cos(angle) * speed, Math.sin(angle) * speed);
+        }
+        start();
+      },
+      rain(count) {
+        if (!ctx || reducedMotionQuery.matches) return;
+        resizeCanvas();
+        for (let i = 0; i < count; i++) {
+          addPiece(Math.random() * window.innerWidth, -20 - Math.random() * 220, (Math.random() - 0.5) * 120, 60 + Math.random() * 160);
+        }
+        start();
+      },
+      clear() {
+        pieces = [];
+        if (rafId !== null) window.cancelAnimationFrame(rafId);
+        rafId = null;
+        if (ctx && confettiCanvas) ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    };
+  })();
+
+  // 11. Koreografi buka kado -> ucapan -> masuk ke meja kue 3D
   function enterMainSite() {
     if (isOpened) return;
     clearActiveTimers();
+    confetti.clear();
     isOpened = true;
     isOpening = false;
 
     overlayEl.classList.add("is-leaving");
     overlayEl.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("stage-envelope");
+    document.body.classList.remove("stage-opening");
 
     siteShellEl.classList.add("is-visible");
     siteShellEl.setAttribute("aria-hidden", "false");
@@ -858,83 +923,56 @@
     }, 80);
   }
 
-  function launchEnvelopeOpenSequence() {
-    isAligningBeforeOpen = false;
+  function startGiftOpening() {
+    if (isOpened || isOpening) return;
     isOpening = true;
     clearActiveTimers();
 
-    if (envRafId !== null) {
-      window.cancelAnimationFrame(envRafId);
-      envRafId = null;
-    }
+    // Mulai lagu tepat pada gestur sentuhan/Enter pertama agar tidak diblokir browser HP
+    tryStartMusicOnOpen();
 
-    tiltEl.style.transform = "";
-    if (envelopeShadowEl) envelopeShadowEl.style.transform = "";
-    envelopeEl.setAttribute("aria-expanded", "true");
-    if (envelopeCardEl) envelopeCardEl.setAttribute("aria-hidden", "false");
+    giftBoxBtn?.setAttribute("aria-expanded", "true");
     overlayEl.classList.add("is-opening");
 
     if (reducedMotionQuery.matches) {
-      overlayEl.classList.add("is-flap-back");
-      schedule(showGreeting, 300);
+      overlayEl.classList.add("is-lid-off");
+      schedule(showGreeting, 260);
       return;
     }
 
+    // Kotak bergoyang dulu, lalu tutupnya terlempar, isi kado naik keluar, dan konfeti menyembur
     schedule(() => {
-      overlayEl.classList.add("is-flap-back");
-    }, 540);
+      overlayEl.classList.add("is-lid-off");
+      if (giftBoxBtn) {
+        const rect = giftBoxBtn.getBoundingClientRect();
+        confetti.burst(rect.left + rect.width / 2, rect.top + rect.height * 0.42, 150);
+      }
+    }, 430);
 
-    // Setelah kartu naik dari amplop, pindah ke halaman ucapan
     schedule(showGreeting, 1500);
   }
 
-  // Halaman 2: hanya tulisan "Selamat Ulang Tahun, Nabilla" dan tombol Lanjut
+  // Halaman 2: kotak tetap terbuka dengan isinya, ucapan muncul di atas, tombol Lanjut di bawah
   function showGreeting() {
     if (isOpened || !isOpening) return;
-    if (!greetingStageEl) {
-      enterMainSite();
-      return;
-    }
-    greetingStageEl.hidden = false;
+    greetingTitleEl?.setAttribute("aria-hidden", "false");
     overlayEl.classList.add("is-greeting");
+    confetti.rain(70);
     schedule(() => {
       greetingNextBtn?.focus({ preventScroll: true });
     }, reducedMotionQuery.matches ? 60 : 1500);
   }
 
-  function startEnvelopeOpening() {
-    if (isOpened || isOpening || isAligningBeforeOpen) return;
-
-    // Mulai lagu tepat pada gestur sentuhan/Enter pertama agar tidak diblokir browser HP
-    tryStartMusicOnOpen();
-
-    const normY = normalizeDegrees(currentRotY);
-    if (!reducedMotionQuery.matches && (Math.abs(normY) > 22 || Math.abs(currentRotX) > 22)) {
-      isAligningBeforeOpen = true;
-      targetRotY = Math.round(currentRotY / 360) * 360;
-      targetRotX = 4;
-      requestRotationLoop();
-      schedule(launchEnvelopeOpenSequence, 420);
-      return;
-    }
-
-    launchEnvelopeOpenSequence();
-  }
-
-  function replayEnvelope() {
+  function replayOpening() {
     clearActiveTimers();
+    confetti.clear();
     closePhotoModal();
+    closeLetter();
+    closeGift();
+    closeMusic();
 
     isOpening = false;
-    isAligningBeforeOpen = false;
     isOpened = false;
-    isDraggingEnv = false;
-    envPointerId = null;
-
-    currentRotX = 7;
-    currentRotY = -8;
-    targetRotX = 7;
-    targetRotY = -8;
 
     if (window.location.hash) {
       try {
@@ -945,26 +983,155 @@
     }
 
     window.scrollTo({ top: 0, behavior: "auto" });
-    document.body.classList.add("stage-envelope");
+    document.body.classList.add("stage-opening");
 
     siteShellEl.classList.remove("is-visible");
     siteShellEl.setAttribute("aria-hidden", "true");
 
-    overlayEl.classList.remove("is-leaving", "is-opening", "is-flap-back", "is-greeting");
-    if (greetingStageEl) greetingStageEl.hidden = true;
+    overlayEl.classList.remove("is-leaving", "is-opening", "is-lid-off", "is-greeting");
+    greetingTitleEl?.setAttribute("aria-hidden", "true");
     overlayEl.setAttribute("aria-hidden", "false");
-    envelopeEl.setAttribute("aria-expanded", "false");
-    envelopeEl.classList.remove("is-grabbing");
-    if (envelopeCardEl) envelopeCardEl.setAttribute("aria-hidden", "true");
+    giftBoxBtn?.setAttribute("aria-expanded", "false");
 
-    applyEnvelopeTransform();
-
+    // Tunggu layar pembuka selesai muncul (visibility) supaya kotak kado bisa menerima fokus
     schedule(() => {
-      envelopeEl?.focus();
-    }, 120);
+      giftBoxBtn?.focus({ preventScroll: true });
+    }, reducedMotionQuery.matches ? 240 : 720);
   }
 
-  // 11. Modal pratinjau foto berbingkai hati
+  // 12. Surat dari amplop di meja: amplop terbuka, kertas keluar, lipatannya terbuka
+  function syncModalOpenClass() {
+    const anyOpen = [letterModalEl, giftModalEl, musicModalEl, modalEl].some((el) => el && !el.hidden);
+    document.body.classList.toggle("modal-open", anyOpen);
+  }
+
+  function openLetter(trigger) {
+    if (!letterModalEl) return;
+    closePhotoModal();
+    closeGift();
+    closeMusic();
+    lastLetterTrigger = trigger || null;
+    letterModalEl.hidden = false;
+    // Paksa animasi diulang dari awal setiap kali surat dibuka
+    letterModalEl.classList.remove("is-playing");
+    void letterModalEl.offsetWidth;
+    letterModalEl.classList.add("is-playing");
+    if (letterPaperEl) letterPaperEl.scrollTop = 0;
+    syncModalOpenClass();
+    letterPaperEl?.focus({ preventScroll: true });
+  }
+
+  function closeLetter() {
+    if (!letterModalEl || letterModalEl.hidden) return;
+    letterModalEl.hidden = true;
+    letterModalEl.classList.remove("is-playing");
+    syncModalOpenClass();
+    if (lastLetterTrigger && typeof lastLetterTrigger.focus === "function") {
+      lastLetterTrigger.focus();
+    }
+    lastLetterTrigger = null;
+  }
+
+  // 12B. Kotak love: dua pilihan hadiah, lalu diarahkan ke DANA
+  function giftUrlFor(index) {
+    const options = Array.isArray(giftConfig.options) ? giftConfig.options : [];
+    const option = options[index] || {};
+    const own = typeof option.url === "string" ? option.url.trim() : "";
+    const shared = typeof giftConfig.danaUrl === "string" ? giftConfig.danaUrl.trim() : "";
+    return own || shared;
+  }
+
+  function resetGiftChoice() {
+    if (giftRedirectTimer) {
+      window.clearTimeout(giftRedirectTimer);
+      giftRedirectTimer = null;
+    }
+    giftModalEl?.classList.remove("is-chosen");
+    if (giftOptionsEl) giftOptionsEl.hidden = false;
+    if (giftResultEl) giftResultEl.hidden = true;
+    document.querySelectorAll("[data-gift-option]").forEach((btn) => btn.removeAttribute("aria-pressed"));
+  }
+
+  function openGift(trigger) {
+    if (!giftModalEl) return;
+    closePhotoModal();
+    closeLetter();
+    closeMusic();
+    resetGiftChoice();
+    lastGiftTrigger = trigger || null;
+    giftModalEl.hidden = false;
+    giftModalEl.classList.remove("is-playing");
+    void giftModalEl.offsetWidth;
+    giftModalEl.classList.add("is-playing");
+    syncModalOpenClass();
+    // Fokus ke jendelanya (bukan ke salah satu pilihan) supaya tidak terlihat sudah terpilih
+    giftModalEl.querySelector(".gift-modal__dialog")?.focus({ preventScroll: true });
+    if (!reducedMotionQuery.matches) {
+      const dialog = giftModalEl.querySelector(".gift-modal__dialog");
+      if (dialog) {
+        schedule(() => {
+          const rect = dialog.getBoundingClientRect();
+          confetti.burst(rect.left + rect.width / 2, rect.top + 24, 70);
+        }, 380);
+      }
+    }
+  }
+
+  function closeGift() {
+    if (!giftModalEl || giftModalEl.hidden) return;
+    resetGiftChoice();
+    giftModalEl.hidden = true;
+    giftModalEl.classList.remove("is-playing");
+    syncModalOpenClass();
+    cake3dInstance?.closeLoveBox?.();
+    if (lastGiftTrigger && typeof lastGiftTrigger.focus === "function") {
+      lastGiftTrigger.focus();
+    }
+    lastGiftTrigger = null;
+  }
+
+  function chooseGift(index, button) {
+    const options = Array.isArray(giftConfig.options) ? giftConfig.options : [];
+    const option = options[index] || {};
+    const url = giftUrlFor(index);
+    const title = option.title || (button?.querySelector(".gift-option__title")?.textContent ?? "").trim();
+
+    button?.setAttribute("aria-pressed", "true");
+    giftModalEl?.classList.add("is-chosen");
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      confetti.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, 60);
+    }
+    if (giftOptionsEl) giftOptionsEl.hidden = true;
+    if (giftResultEl) giftResultEl.hidden = false;
+    if (giftResultTitleEl) giftResultTitleEl.textContent = `Pilihanmu: ${title}`;
+
+    if (url === "") {
+      if (giftResultTextEl) giftResultTextEl.textContent = giftConfig.missingLinkText || "Link DANA belum dipasang.";
+      if (giftDanaLinkEl) {
+        giftDanaLinkEl.setAttribute("href", "#");
+        giftDanaLinkEl.setAttribute("aria-disabled", "true");
+      }
+      giftBackBtn?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (giftResultTextEl) {
+      giftResultTextEl.textContent = `${giftConfig.openingText || "Sebentar, DANA lagi dibuka..."} ${giftConfig.fallbackText || ""}`.trim();
+    }
+    if (giftDanaLinkEl) {
+      giftDanaLinkEl.setAttribute("href", url);
+      giftDanaLinkEl.removeAttribute("aria-disabled");
+      giftDanaLinkEl.focus({ preventScroll: true });
+    }
+    // Pindah ke link DANA di tab yang sama: di HP link ini membuka aplikasi DANA
+    giftRedirectTimer = window.setTimeout(() => {
+      giftRedirectTimer = null;
+      window.location.href = url;
+    }, 1400);
+  }
+
+  // 13. Modal pratinjau foto berbingkai hati
   function renderModalPhoto() {
     const photo = photos[activeModalIndex];
     if (!photo || !modalFrameEl) return;
@@ -982,6 +1149,9 @@
 
   function openPhotoModal(index, triggerButton) {
     if (!modalEl || photos.length === 0) return;
+    closeLetter();
+    closeGift();
+    closeMusic();
     activeModalIndex = index;
     lastTriggerButton = triggerButton || null;
     renderModalPhoto();
@@ -994,7 +1164,7 @@
   function closePhotoModal() {
     if (!modalEl || modalEl.hidden) return;
     modalEl.hidden = true;
-    document.body.classList.remove("modal-open");
+    syncModalOpenClass();
     if (lastTriggerButton && typeof lastTriggerButton.focus === "function") {
       lastTriggerButton.focus();
     }
@@ -1006,24 +1176,65 @@
     renderModalPhoto();
   }
 
-  // 12. Event listeners global & aksesibilitas keyboard
+  // 14. Event listeners global & aksesibilitas keyboard
   function bindEvents() {
-    envelopeEl?.addEventListener("click", () => {
-      if (suppressNextEnvClick) return;
-      startEnvelopeOpening();
-    });
+    giftBoxBtn?.addEventListener("click", startGiftOpening);
+    greetingNextBtn?.addEventListener("click", enterMainSite);
+    replayTopBtn?.addEventListener("click", replayOpening);
 
-    envelopeEl?.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
+    document.querySelectorAll("[data-open-letter]").forEach((btn) => {
+      btn.addEventListener("click", () => openLetter(btn));
+    });
+    document.querySelectorAll("[data-open-photos]").forEach((btn) => {
+      btn.addEventListener("click", () => openPhotoModal(0, btn));
+    });
+    document.querySelectorAll("[data-open-gift]").forEach((btn) => {
+      btn.addEventListener("click", () => openGift(btn));
+    });
+    document.querySelectorAll("[data-gift-option]").forEach((btn) => {
+      btn.addEventListener("click", () => chooseGift(Number(btn.getAttribute("data-gift-option")), btn));
+    });
+    giftCloseBtn?.addEventListener("click", closeGift);
+    giftBackBtn?.addEventListener("click", () => {
+      resetGiftChoice();
+      giftModalEl?.querySelector("[data-gift-option]")?.focus({ preventScroll: true });
+    });
+    giftDanaLinkEl?.addEventListener("click", (event) => {
+      if (giftDanaLinkEl.getAttribute("aria-disabled") === "true") {
         event.preventDefault();
-        startEnvelopeOpening();
+        return;
+      }
+      if (giftRedirectTimer) {
+        window.clearTimeout(giftRedirectTimer);
+        giftRedirectTimer = null;
       }
     });
-
-    greetingNextBtn?.addEventListener("click", enterMainSite);
-    replayTopBtn?.addEventListener("click", replayEnvelope);
-    replayBottomBtn?.addEventListener("click", replayEnvelope);
-    musicToggleBtn?.addEventListener("click", toggleMusicPlayback);
+    giftModalEl?.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.hasAttribute("data-gift-close")) {
+        closeGift();
+      }
+    });
+    letterCloseBtn?.addEventListener("click", closeLetter);
+    letterModalEl?.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.hasAttribute("data-letter-close")) {
+        closeLetter();
+      }
+    });
+    musicToggleBtn?.addEventListener("click", () => openMusic(musicToggleBtn));
+    musicCloseBtn?.addEventListener("click", closeMusic);
+    musicModalEl?.addEventListener("click", (event) => {
+      if (event.target instanceof HTMLElement && event.target.hasAttribute("data-music-close")) closeMusic();
+    });
+    musicTabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => selectMusicTab(tab));
+      tab.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        const next = musicTabs[(i + (event.key === "ArrowRight" ? 1 : -1) + musicTabs.length) % musicTabs.length];
+        next.focus();
+        selectMusicTab(next);
+      });
+    });
 
     blowCandlesBtn?.addEventListener("click", blowOutCandles);
     relightCandlesBtn?.addEventListener("click", relightCandles);
@@ -1031,26 +1242,6 @@
     cutAgainBtn?.addEventListener("click", cutCake);
     takeSliceBtn?.addEventListener("click", takeSlice);
     resetCakeBtn?.addEventListener("click", resetCake);
-
-    paperPrevBtn?.addEventListener("click", () => stepPaperDeck(-1, 1));
-    paperNextBtn?.addEventListener("click", () => stepPaperDeck(1, -1));
-    paperDeckEl?.addEventListener("keydown", (event) => {
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        stepPaperDeck(-1, 1);
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        stepPaperDeck(1, -1);
-      }
-    });
-
-    giftDanaBtnEl?.addEventListener("click", (event) => {
-      const url = typeof giftConfig.danaUrl === "string" ? giftConfig.danaUrl.trim() : "";
-      if (url === "") {
-        event.preventDefault();
-        showMusicStatus("Link hadiah DANA belum dipasang. Isi gift.danaUrl di config.js.");
-      }
-    });
 
     modalCloseBtn?.addEventListener("click", closePhotoModal);
     modalPrevBtn?.addEventListener("click", () => stepModal(-1));
@@ -1063,37 +1254,20 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      // Kontrol keyboard pada panggung amplop 3D tertutup
-      if (!isOpened && !isOpening && !isAligningBeforeOpen) {
-        if (event.key === "ArrowLeft") {
-          event.preventDefault();
-          targetRotY -= 45;
-          requestRotationLoop();
-          return;
-        }
-        if (event.key === "ArrowRight") {
-          event.preventDefault();
-          targetRotY += 45;
-          requestRotationLoop();
-          return;
-        }
-        if (event.key === "ArrowUp") {
-          event.preventDefault();
-          targetRotX = Math.min(32, targetRotX + 12);
-          requestRotationLoop();
-          return;
-        }
-        if (event.key === "ArrowDown") {
-          event.preventDefault();
-          targetRotX = Math.max(-32, targetRotX - 12);
-          requestRotationLoop();
-          return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          startEnvelopeOpening();
-          return;
-        }
+      if (letterModalEl && !letterModalEl.hidden && event.key === "Escape") {
+        event.preventDefault();
+        closeLetter();
+        return;
+      }
+      if (musicModalEl && !musicModalEl.hidden && event.key === "Escape") {
+        event.preventDefault();
+        closeMusic();
+        return;
+      }
+      if (giftModalEl && !giftModalEl.hidden && event.key === "Escape") {
+        event.preventDefault();
+        closeGift();
+        return;
       }
 
       if (!modalEl || modalEl.hidden) return;
@@ -1117,8 +1291,6 @@
   // Inisialisasi awal
   bindTextContent();
   initMusicPlayer();
-  buildPaperDeck();
-  renderHeroCollage();
-  setupEnvelopeGrabAndRotate();
+  buildLetter();
   bindEvents();
 })();

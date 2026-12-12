@@ -2,10 +2,13 @@
  * Meja kue ulang tahun 3D (Three.js WebGL)
  * Tema: Ivory, Powder Blue, Cotton White, dan aksen hati merah.
  *
- * Isi meja: kue tiga tingkat di atas cake stand putar, empat cupcake,
- * menara macaron, kue stroberi, dua kado berbalon, dan bendera segitiga.
+ * Isi meja: kue tiga tingkat di atas cake stand putar, lima bingkai foto hati,
+ * amplop surat, kotak love pink berisi hadiah, radio pink untuk lagu,
+ * menara macaron, kue stroberi, dua kado berbalon, dan bendera.
  * Alurnya: tiup lilin, potong tingkat paling atas (8 potong), potongan
  * disajikan di piring, lalu diambil. Kue hanya berputar kalau digeser.
+ * Bingkai foto, amplop, kotak love, dan radio bisa diketuk
+ * (onTapPhoto, onTapLetter, onTapGift, onTapRadio).
  */
 (() => {
   "use strict";
@@ -27,6 +30,33 @@
   // Piring saji di depan cake stand
   const PLATE_POS = { x: 0, y: 0, z: 2.75 };
   const PLATE_TOP = 0.05;
+
+  // Letak bingkai foto hati dan amplop surat di meja.
+  // h = tinggi bingkai, lift = tinggi tatakan. Bingkai belakang dibuat lebih tinggi
+  // supaya tidak tertutup bingkai di depannya.
+  const PHOTO_SPOTS = [
+    { x: -2.4, z: 0.85, h: 0.98, lift: 0.26 },
+    { x: -1.8, z: 2.2, h: 0.9, lift: 0 },
+    { x: -2.7, z: -0.6, h: 1.0, lift: 0.66 },
+    { x: 2.4, z: 0.85, h: 0.98, lift: 0.26 },
+    { x: 2.7, z: -0.6, h: 1.0, lift: 0.66 }
+  ];
+  const ENVELOPE_SPOT = { x: 0.9, z: 3.05 };
+  const LOVE_BOX_SPOT = { x: 2.25, z: 1.8 };
+  const RADIO_SPOT = { x: -0.95, z: 3.1 };
+  const TABLE_RADIUS = 5;
+  // Kira-kira posisi kamera overview, supaya bingkai menghadap ke penonton
+  const FACE_Z = 10;
+
+  // Bentuk hati yang sama dengan bingkai foto di HTML (viewBox 120 x 112)
+  const HEART_PATH = [
+    [57.5, 105.5, 7, 73, 2.5, 39.5],
+    [-1, 15.5, 17, 2, 37.5, 4.2],
+    [49.5, 5.5, 56.5, 13, 60, 21.5],
+    [63.5, 13, 70.5, 5.5, 82.5, 4.2],
+    [103, 2, 121, 15.5, 117.5, 39.5],
+    [113, 73, 62.5, 105.5, 60, 108]
+  ];
 
   const EASE = {
     linear: (t) => t,
@@ -146,7 +176,12 @@
       canvas,
       container,
       reducedMotion = false,
+      photos = [],
       onTapCake = () => {},
+      onTapPhoto = () => {},
+      onTapLetter = () => {},
+      onTapGift = () => {},
+      onTapRadio = () => {},
       onPhaseChange = () => {}
     } = options || {};
 
@@ -224,8 +259,6 @@
     const matPorcelainRim = std(0xb9d3e8, 0.3, 0.1);
     const matRedHeart = std(0xc42f44, 0.3, 0.06);
     const matStrawberry = std(0xc8283f, 0.34, 0.04);
-    const matWrapperBlue = std(0xaecae2, 0.68, 0.02, { flatShading: true });
-    const matWrapperWhite = std(0xf7f3ea, 0.7, 0.02, { flatShading: true });
     const matWick = std(0x2a2f38, 0.9, 0);
     const matTable = std(0xfdfbf6, 0.95, 0);
     const matTableTrim = std(0xb9d3e8, 0.6, 0.02);
@@ -251,13 +284,13 @@
     }
 
     // ===== 1. MEJA BERTAPLAK + KONFETI KERTAS =====
-    const table = add(stageGroup, new THREE.CylinderGeometry(4.3, 4.3, 0.05, 72), matTable, 0, -0.025, 0, false);
+    const table = add(stageGroup, new THREE.CylinderGeometry(TABLE_RADIUS, TABLE_RADIUS, 0.05, 80), matTable, 0, -0.025, 0, false);
     table.receiveShadow = true;
-    const tableTrim = add(stageGroup, new THREE.TorusGeometry(4.3, 0.032, 8, 120), matTableTrim, 0, -0.004, 0, false);
+    const tableTrim = add(stageGroup, new THREE.TorusGeometry(TABLE_RADIUS, 0.032, 8, 140), matTableTrim, 0, -0.004, 0, false);
     tableTrim.rotation.x = Math.PI / 2;
 
     (function scatterTableConfetti() {
-      const count = 90;
+      const count = 110;
       const geom = new THREE.CylinderGeometry(0.048, 0.048, 0.008, 10);
       const inst = new THREE.InstancedMesh(geom, std(0xffffff, 0.6), count);
       const palette = [0xc42f44, 0xb9d3e8, 0x4a6b8a, 0xe8a0aa, 0x8fb2cf];
@@ -266,7 +299,7 @@
       const e = new THREE.Euler();
       const c = new THREE.Color();
       for (let i = 0; i < count; i++) {
-        const r = 2.15 + Math.random() * 1.95;
+        const r = 2.15 + Math.random() * (TABLE_RADIUS - 2.35);
         const a = Math.random() * TAU;
         e.set((Math.random() - 0.5) * 0.2, Math.random() * TAU, (Math.random() - 0.5) * 0.2);
         q.setFromEuler(e);
@@ -451,7 +484,7 @@
     addCandle(cakeGroup, -0.92, 2.28, 0.28, 0.44, 0.048, matCandleBlue);
     addCandle(cakeGroup, 0.92, 2.28, 0.28, 0.44, 0.048, matCandleBlue);
 
-    // ===== 5. CUPCAKE DENGAN TABURAN SPRINKLE =====
+    // ===== 5. GEOMETRI KECIL BERSAMA (hati mini, stroberi) =====
     const miniHeartGeom = createHeartGeometry(0.16, 0.06);
     const strawberryGeom = new THREE.LatheGeometry(
       [
@@ -464,54 +497,6 @@
       ],
       14
     );
-    const sprinkleData = [];
-
-    function addSprinklesOnDome(origin, cy, rx, ry, phiMin, phiMax, count) {
-      for (let i = 0; i < count; i++) {
-        const phi = phiMin + Math.random() * (phiMax - phiMin);
-        const az = Math.random() * TAU;
-        sprinkleData.push(
-          new THREE.Vector3(
-            origin.x + Math.sin(phi) * Math.cos(az) * rx * 1.02,
-            cy + Math.cos(phi) * ry * 1.04,
-            origin.z + Math.sin(phi) * Math.sin(az) * rx * 1.02
-          )
-        );
-      }
-    }
-
-    function addCupcake(x, z, opts) {
-      const { candle = false, topper = "heart", liner = matWrapperBlue } = opts || {};
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-
-      add(g, new THREE.CylinderGeometry(0.46, 0.36, 0.06, 28), matPorcelain, 0, 0.03, 0);
-      add(g, new THREE.CylinderGeometry(0.34, 0.25, 0.42, 18), liner, 0, 0.27, 0);
-      const swirl1 = add(g, new THREE.SphereGeometry(0.34, 20, 14), matWhiteFrosting, 0, 0.52, 0);
-      swirl1.scale.set(1, 0.68, 1);
-      const swirl2 = add(g, new THREE.SphereGeometry(0.24, 18, 12), matPowderFrosting, 0, 0.72, 0);
-      swirl2.scale.set(1, 0.78, 1);
-
-      addSprinklesOnDome(g.position, 0.52, 0.34, 0.34 * 0.68, 0.95, 1.4, 12);
-      addSprinklesOnDome(g.position, 0.72, 0.24, 0.24 * 0.78, 0.25, 1.15, 9);
-
-      if (candle) {
-        addCandle(g, 0, 0.85, 0, 0.36, 0.04, matCandleRed);
-      } else if (topper === "berry") {
-        add(g, strawberryGeom, matStrawberry, 0, 0.84, 0);
-      } else {
-        const heart = add(g, miniHeartGeom, matRedHeart, 0, 0.98, 0);
-        heart.rotation.y = 0;
-      }
-
-      stageGroup.add(g);
-      return g;
-    }
-
-    addCupcake(-2.45, 0.45, { candle: true });
-    addCupcake(2.45, 0.45, { candle: true });
-    addCupcake(-1.75, 2.0, { topper: "heart", liner: matWrapperWhite });
-    addCupcake(1.75, 2.0, { topper: "berry", liner: matWrapperWhite });
 
     // ===== 6. MENARA MACARON (belakang kiri) =====
     function addPedestal(parent, x, z, plateR, height) {
@@ -658,12 +643,449 @@
     addGiftWithBalloons(-2.9, -2.5, matGiftBlue, [0xc42f44, 0xb9d3e8, 0xfdfbf7], -1);
     addGiftWithBalloons(2.9, -2.5, matGiftWhite, [0xb9d3e8, 0xc42f44, 0x8fb2cf], 1);
 
+    // ===== 8B. BINGKAI FOTO HATI + AMPLOP SURAT (bisa diketuk) =====
+    const tapTargets = [];
+    const hoverItems = [];
+    const textureLoader = new THREE.TextureLoader();
+    const matFrameRed = std(0xc42f44, 0.38, 0.05);
+    const matFrameWhite = std(0xffffff, 0.5, 0.02);
+
+    function heartShape(h, k = 1) {
+      const px = (x) => (((x - 60) * k) / 112) * h;
+      const py = (y) => (((56 - y) * k + 52) / 112) * h;
+      const shape = new THREE.Shape();
+      shape.moveTo(px(60), py(108));
+      HEART_PATH.forEach(([x1, y1, x2, y2, x, y]) => {
+        shape.bezierCurveTo(px(x1), py(y1), px(x2), py(y2), px(x), py(y));
+      });
+      return shape;
+    }
+
+    // UV 0..1 mengikuti kotak pembatas bentuk, supaya foto bisa diatur seperti object-fit: cover
+    function fitUvToBounds(geom) {
+      geom.computeBoundingBox();
+      const bb = geom.boundingBox;
+      const w = bb.max.x - bb.min.x;
+      const h = bb.max.y - bb.min.y;
+      const pos = geom.attributes.position;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (pos.getX(i) - bb.min.x) / w;
+        uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / h;
+      }
+      geom.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      return w / h;
+    }
+
+    function parseFocus(value) {
+      const parts = String(value || "").match(/-?[\d.]+/g) || [];
+      const fx = parts[0] !== undefined ? Number(parts[0]) / 100 : 0.5;
+      const fy = parts[1] !== undefined ? Number(parts[1]) / 100 : 0.5;
+      return [Math.min(1, Math.max(0, fx)), Math.min(1, Math.max(0, fy))];
+    }
+
+    function coverTexture(tex, boxAspect, focus) {
+      const img = tex.image;
+      const imgAspect = img && img.height ? img.width / img.height : boxAspect;
+      const [fx, fy] = focus;
+      if (imgAspect > boxAspect) {
+        const rx = boxAspect / imgAspect;
+        tex.repeat.set(rx, 1);
+        tex.offset.set((1 - rx) * fx, 0);
+      } else {
+        const ry = imgAspect / boxAspect;
+        tex.repeat.set(1, ry);
+        tex.offset.set(0, (1 - ry) * (1 - fy));
+      }
+    }
+
+    function faceViewer(group, x, z) {
+      group.rotation.y = Math.atan2(-x, FACE_Z - z) * 0.85;
+    }
+
+    function addPhotoFrame(photo, index, spot) {
+      const { x, z, h, lift = 0 } = spot;
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      faceViewer(holder, x, z);
+      stageGroup.add(holder);
+
+      // Tatakan porselen untuk bingkai yang posisinya lebih tinggi
+      if (lift > 0) {
+        add(holder, new THREE.CylinderGeometry(0.26, 0.32, 0.05, 28), matPorcelain, 0, 0.025, 0);
+        add(holder, new THREE.CylinderGeometry(0.06, 0.09, lift - 0.06, 16), matPorcelain, 0, lift / 2, 0);
+        add(holder, new THREE.CylinderGeometry(0.34, 0.32, 0.05, 32), matPorcelain, 0, lift - 0.025, 0);
+        const rimRing = add(holder, new THREE.TorusGeometry(0.335, 0.015, 8, 36), matPorcelainRim, 0, lift, 0, false);
+        rimRing.rotation.x = Math.PI / 2;
+      }
+
+      add(holder, new THREE.BoxGeometry(h * 0.46, 0.06, h * 0.3), matPorcelain, 0, lift + 0.03, 0.02);
+      // Kaki penyangga di belakang bingkai (tidak boleh menembus foto)
+      const leg = add(holder, new THREE.BoxGeometry(0.05, h * 0.62, 0.03), matFrameRed, 0, lift + h * 0.28, -0.13 - h * 0.1);
+      leg.rotation.x = 0.36;
+
+      const frame = new THREE.Group();
+      frame.position.set(0, lift + 0.06, 0.03);
+      frame.rotation.x = -0.14;
+      holder.add(frame);
+
+      const depth = 0.045;
+      const rim = new THREE.ExtrudeGeometry(heartShape(h), {
+        depth,
+        curveSegments: 28,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2
+      });
+      add(frame, rim, matFrameRed, 0, 0, -depth);
+      add(frame, new THREE.ShapeGeometry(heartShape(h, 0.9), 28), matFrameWhite, 0, 0, 0.016, false);
+
+      const photoGeom = new THREE.ShapeGeometry(heartShape(h, 0.8), 32);
+      const boxAspect = fitUvToBounds(photoGeom);
+      const photoMat = new THREE.MeshBasicMaterial({ color: 0xe4eff8 });
+      add(frame, photoGeom, photoMat, 0, 0, 0.02, false);
+
+      if (photo && typeof photo.src === "string" && photo.src.trim() !== "") {
+        textureLoader.load(photo.src, (tex) => {
+          if ("colorSpace" in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+          coverTexture(tex, boxAspect, parseFocus(photo.focus));
+          photoMat.map = tex;
+          photoMat.color.set(0xffffff);
+          photoMat.needsUpdate = true;
+        });
+      }
+
+      holder.userData.tap = { kind: "photo", index };
+      tapTargets.push(holder);
+      hoverItems.push({ group: holder, hover: 0 });
+    }
+
+    PHOTO_SPOTS.forEach((spot, i) => {
+      if (i < photos.length) addPhotoFrame(photos[i], i, spot);
+    });
+
+    (function addLetterEnvelope() {
+      const { x, z } = ENVELOPE_SPOT;
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      faceViewer(holder, x, z);
+      stageGroup.add(holder);
+
+      const W = 0.84;
+      const H = 0.56;
+      const T = 0.03;
+      const env = new THREE.Group();
+      env.position.set(0, 0.01, 0.05);
+      env.rotation.x = -0.24;
+      holder.add(env);
+
+      add(env, new THREE.BoxGeometry(W + 0.04, H + 0.04, T * 0.6), matPorcelainRim, 0, H / 2, -0.004);
+      add(env, new THREE.BoxGeometry(W, H, T), std(0xeef5fb, 0.82, 0), 0, H / 2, 0);
+      const flap = new THREE.Shape();
+      flap.moveTo(-W / 2, H);
+      flap.lineTo(W / 2, H);
+      flap.lineTo(0, H * 0.34);
+      flap.lineTo(-W / 2, H);
+      add(env, new THREE.ShapeGeometry(flap), std(0xffffff, 0.75, 0), 0, 0, T / 2 + 0.002, false);
+      const flapEdge = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-W / 2, H, 0),
+          new THREE.Vector3(0, H * 0.34, 0),
+          new THREE.Vector3(W / 2, H, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: 0x8fb2cf })
+      );
+      flapEdge.position.z = T / 2 + 0.004;
+      env.add(flapEdge);
+      const seal = add(env, miniHeartGeom, matRedHeart, 0, H * 0.36, T / 2 + 0.03);
+      seal.scale.setScalar(0.85);
+
+      const leg = add(holder, new THREE.BoxGeometry(0.06, H * 0.64, 0.03), matTableTrim, 0, H * 0.28, -0.17);
+      leg.rotation.x = 0.42;
+
+      holder.userData.tap = { kind: "letter" };
+      tapTargets.push(holder);
+      hoverItems.push({ group: holder, hover: 0 });
+    })();
+
+    // Kotak love pink berbentuk hati: tutupnya terbuka ke belakang saat diketuk
+    let loveLidPivot = null;
+    let loveBoxOpen = false;
+    let loveBoxBusy = false;
+    let loveBoxCenter = null;
+
+    (function addLoveBox() {
+      const { x, z } = LOVE_BOX_SPOT;
+      const S = 0.74;
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      faceViewer(holder, x, z);
+      stageGroup.add(holder);
+
+      const matPinkBox = std(0xf2a3b6, 0.42, 0.04);
+      const matPinkLid = std(0xf7bfcc, 0.38, 0.04);
+      const matRose = std(0xd9536f, 0.36, 0.06);
+      const baseDepth = 0.34;
+
+      const base = add(
+        holder,
+        new THREE.ExtrudeGeometry(heartShape(S), { depth: baseDepth, curveSegments: 28, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 }),
+        matPinkBox,
+        0,
+        0.015,
+        0.464 * S
+      );
+      base.rotation.x = -Math.PI / 2;
+
+      const L = S * 1.07;
+      loveLidPivot = new THREE.Group();
+      loveLidPivot.position.set(0, baseDepth - 0.03, -0.5 * S);
+      holder.add(loveLidPivot);
+      const lid = add(
+        loveLidPivot,
+        new THREE.ExtrudeGeometry(heartShape(L), { depth: 0.1, curveSegments: 28, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 }),
+        matPinkLid,
+        0,
+        0,
+        0.5 * S + 0.464 * L
+      );
+      lid.rotation.x = -Math.PI / 2;
+
+      // Pita dan simpul di atas tutup
+      const lidTop = 0.13;
+      const ribbon = add(loveLidPivot, new THREE.BoxGeometry(0.07, 0.012, L * 0.9), matRose, 0, lidTop, 0.5 * S, false);
+      ribbon.castShadow = false;
+      const loopGeom = new THREE.TorusGeometry(0.09, 0.03, 8, 20);
+      [-1, 1].forEach((dir) => {
+        const loop = add(loveLidPivot, loopGeom, matRose, dir * 0.09, lidTop + 0.07, 0.5 * S, false);
+        loop.rotation.set(0, dir * 0.5, dir * 0.55);
+      });
+      add(loveLidPivot, new THREE.SphereGeometry(0.045, 14, 10), matRose, 0, lidTop + 0.05, 0.5 * S, false);
+
+      loveBoxCenter = new THREE.Vector3(x, baseDepth + 0.2, z);
+      holder.userData.tap = { kind: "gift" };
+      tapTargets.push(holder);
+      hoverItems.push({ group: holder, hover: 0 });
+    })();
+
+
+    // Radio pink berbentuk kotak: diketuk untuk membuka kotak lagu. Layarnya menampilkan judul lagu.
+    let radioBody = null;
+    let radioScreen = null;
+    let radioTopPoint = null;
+    let musicPlaying = false;
+    let noteTimer = 0;
+
+    function makeCanvasTexture(width, height, draw) {
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      const ctx = c.getContext("2d");
+      draw(ctx, width, height);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return { tex, canvas: c, ctx };
+    }
+
+    function drawHeartPath(ctx, cx, cy, size) {
+      const k = size / 120;
+      ctx.beginPath();
+      ctx.moveTo(cx + (60 - 60) * k, cy + (108 - 56) * k);
+      HEART_PATH.forEach(([c1x, c1y, c2x, c2y, ex, ey]) => {
+        ctx.bezierCurveTo(cx + (c1x - 60) * k, cy + (c1y - 56) * k, cx + (c2x - 60) * k, cy + (c2y - 56) * k, cx + (ex - 60) * k, cy + (ey - 56) * k);
+      });
+      ctx.closePath();
+    }
+
+    function roundedRectShape(w, h, r) {
+      const shape = new THREE.Shape();
+      const x = -w / 2;
+      const y = -h / 2;
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + w - r, y);
+      shape.quadraticCurveTo(x + w, y, x + w, y + r);
+      shape.lineTo(x + w, y + h - r);
+      shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      shape.lineTo(x + r, y + h);
+      shape.quadraticCurveTo(x, y + h, x, y + h - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+      return shape;
+    }
+
+    function drawRadioScreen(title, artist, playing) {
+      if (!radioScreen) return;
+      const { ctx, canvas, tex } = radioScreen;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#fff6ec";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "#c42f44";
+      ctx.font = "600 34px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillText(playing ? "SEDANG DIPUTAR" : "KOTAK LAGU", 28, 54);
+      drawHeartPath(ctx, w - 50, 42, 40);
+      ctx.fill();
+      ctx.fillStyle = "#1f3247";
+      ctx.font = "700 54px 'Cormorant Garamond', Georgia, serif";
+      let t = title || "Ketuk untuk memilih lagu";
+      while (ctx.measureText(t).width > w - 56 && t.length > 4) t = t.slice(0, -2).trimEnd() + "…";
+      ctx.fillText(t, 28, 128);
+      ctx.fillStyle = "#4a6075";
+      ctx.font = "500 34px 'Plus Jakarta Sans', sans-serif";
+      let a = artist || "";
+      while (ctx.measureText(a).width > w - 56 && a.length > 4) a = a.slice(0, -2).trimEnd() + "…";
+      ctx.fillText(a, 28, 180);
+      ctx.fillStyle = "#e98aa2";
+      for (let i = 0; i < 9; i++) {
+        const bh = playing ? 10 + ((i * 37) % 26) : 8;
+        ctx.fillRect(28 + i * 22, 236 - bh, 12, bh);
+      }
+      tex.needsUpdate = true;
+    }
+
+    (function addRadio() {
+      const { x, z } = RADIO_SPOT;
+      const W = 1.02;
+      const H = 0.66;
+      const D = 0.4;
+      const feet = 0.05;
+      const holder = new THREE.Group();
+      holder.position.set(x, 0, z);
+      faceViewer(holder, x, z);
+      stageGroup.add(holder);
+
+      radioBody = new THREE.Group();
+      radioBody.position.y = feet;
+      holder.add(radioBody);
+
+      const matRadio = std(0xf4a9bc, 0.45, 0.03);
+      const matRadioDeep = std(0xd9536f, 0.4, 0.05);
+      const matCream = std(0xfff3e8, 0.5, 0.02);
+
+      const bodyGeom = new THREE.ExtrudeGeometry(roundedRectShape(W, H, 0.12), {
+        depth: D,
+        curveSegments: 10,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: 3
+      });
+      bodyGeom.translate(0, 0, -D / 2);
+      add(radioBody, bodyGeom, matRadio, 0, H / 2, 0);
+
+      const front = D / 2 + 0.022;
+
+      // Kisi speaker bermotif hati kecil
+      const grille = makeCanvasTexture(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#e98aa2";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#fde4ea";
+        for (let row = 0; row < 7; row++) {
+          for (let col = 0; col < 7; col++) {
+            drawHeartPath(ctx, 22 + col * 35 + (row % 2) * 8, 22 + row * 35, 20);
+            ctx.fill();
+          }
+        }
+      });
+      const grilleGeom = new THREE.ShapeGeometry(roundedRectShape(W * 0.4, H * 0.7, 0.06), 6);
+      fitUvToBounds(grilleGeom);
+      add(radioBody, grilleGeom, new THREE.MeshStandardMaterial({ map: grille.tex, roughness: 0.6 }), -W * 0.24, H / 2, front, false);
+
+      // Layar kecil yang menampilkan judul lagu
+      const screenGeom = new THREE.ShapeGeometry(roundedRectShape(W * 0.46, H * 0.42, 0.04), 6);
+      fitUvToBounds(screenGeom);
+      radioScreen = makeCanvasTexture(512, 256, () => {});
+      add(radioBody, new THREE.ShapeGeometry(roundedRectShape(W * 0.5, H * 0.48, 0.05), 6), matRadioDeep, W * 0.22, H * 0.6, front - 0.004, false);
+      add(radioBody, screenGeom, new THREE.MeshBasicMaterial({ map: radioScreen.tex }), W * 0.22, H * 0.6, front + 0.002, false);
+      drawRadioScreen("", "", false);
+
+      // Dua tombol kotak dan satu kenop
+      const keyGeom = new THREE.BoxGeometry(0.1, 0.07, 0.05);
+      add(radioBody, keyGeom, matCream, W * 0.08, H * 0.2, front + 0.01);
+      add(radioBody, keyGeom, matCream, W * 0.2, H * 0.2, front + 0.01);
+      const knob = add(radioBody, new THREE.CylinderGeometry(0.055, 0.055, 0.05, 20), matRadioDeep, W * 0.36, H * 0.2, front + 0.015);
+      knob.rotation.x = Math.PI / 2;
+
+      // Gagang di atas dan antena berujung hati
+      const handle = add(radioBody, new THREE.TorusGeometry(W * 0.3, 0.026, 8, 28, Math.PI), matRadioDeep, 0, H + 0.02, 0);
+      handle.scale.y = 0.55;
+      const antenna = add(radioBody, new THREE.CylinderGeometry(0.012, 0.012, 0.62, 8), std(0xc8ced6, 0.3, 0.6), W * 0.36, H + 0.27, -D * 0.25);
+      antenna.rotation.z = -0.42;
+      const tip = add(radioBody, miniHeartGeom, matRedHeart, W * 0.36 + 0.13, H + 0.56, -D * 0.25);
+      tip.scale.setScalar(0.7);
+
+      // Kaki kecil
+      const footGeom = new THREE.BoxGeometry(0.14, feet, 0.22);
+      add(holder, footGeom, matRadioDeep, -W * 0.34, feet / 2, 0);
+      add(holder, footGeom, matRadioDeep, W * 0.34, feet / 2, 0);
+
+      radioTopPoint = new THREE.Vector3(x, H + 0.35, z);
+      holder.userData.tap = { kind: "radio" };
+      tapTargets.push(holder);
+      hoverItems.push({ group: holder, hover: 0 });
+    })();
+
+    // Not balok kecil yang melayang dari radio selama lagu diputar
+    const noteTextures = ["♪", "♫"].map((glyph) =>
+      makeCanvasTexture(128, 128, (ctx) => {
+        ctx.fillStyle = "#d9536f";
+        ctx.font = "700 100px Georgia, serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(glyph, 64, 70);
+      }).tex
+    );
+
+    function spawnMusicNote() {
+      if (reducedMotion || !radioTopPoint) return;
+      const mat = new THREE.SpriteMaterial({ map: noteTextures[Math.floor(Math.random() * 2)], transparent: true, opacity: 0.95, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.setScalar(0.26);
+      sprite.position.set(radioTopPoint.x + (Math.random() - 0.5) * 0.5, radioTopPoint.y, radioTopPoint.z);
+      addParticle(sprite, {
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: 0.55 + Math.random() * 0.25,
+        vz: 0,
+        maxAge: 2.4,
+        fadeFrom: 0.45,
+        baseOpacity: 0.95
+      });
+    }
+
+    async function openLoveBox() {
+      if (loveBoxOpen || loveBoxBusy || !loveLidPivot) return;
+      loveBoxBusy = true;
+      await tween(560, (t) => {
+        loveLidPivot.rotation.x = -1.95 * t;
+        loveLidPivot.position.y = 0.31 + 0.08 * Math.sin(t * Math.PI);
+      }, EASE.back);
+      spawnConfetti(loveBoxCenter, 26, 0.75, [0xf2a3b6, 0xd9536f, 0xffffff, 0xc42f44, 0xf7bfcc]);
+      loveBoxOpen = true;
+      loveBoxBusy = false;
+    }
+
+    async function closeLoveBox() {
+      if (!loveBoxOpen || loveBoxBusy || !loveLidPivot) return;
+      loveBoxBusy = true;
+      await tween(420, (t) => {
+        loveLidPivot.rotation.x = -1.95 * (1 - t);
+      }, EASE.out);
+      loveLidPivot.position.y = 0.31;
+      loveBoxOpen = false;
+      loveBoxBusy = false;
+    }
+
     // ===== 9. BENDERA SEGITIGA DI BELAKANG MEJA =====
     (function addBunting() {
+      // Talinya dibuat tinggi dan agak datar supaya jauh dari api lilin
       const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-3.8, 4.55, -3.4),
-        new THREE.Vector3(0, 3.15, -3.4),
-        new THREE.Vector3(3.8, 4.55, -3.4)
+        new THREE.Vector3(-3.7, 5.2, -3.7),
+        new THREE.Vector3(0, 4.35, -3.7),
+        new THREE.Vector3(3.7, 5.2, -3.7)
       );
       add(stageGroup, new THREE.TubeGeometry(curve, 48, 0.012, 5, false), std(0x4a6b8a, 0.6), 0, 0, 0, false);
 
@@ -689,26 +1111,6 @@
       }
     })();
 
-    // Sprinkle cupcake digabung jadi satu InstancedMesh supaya ringan di HP
-    (function buildSprinkles() {
-      const geom = new THREE.CapsuleGeometry(0.012, 0.045, 2, 6);
-      const inst = new THREE.InstancedMesh(geom, std(0xffffff, 0.5), sprinkleData.length);
-      const palette = [0xc42f44, 0xffffff, 0x8fb2cf, 0x4a6b8a, 0xe8a0aa];
-      const m = new THREE.Matrix4();
-      const q = new THREE.Quaternion();
-      const e = new THREE.Euler();
-      const c = new THREE.Color();
-      sprinkleData.forEach((pos, i) => {
-        e.set(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU);
-        q.setFromEuler(e);
-        m.compose(pos, q, new THREE.Vector3(1, 1, 1));
-        inst.setMatrixAt(i, m);
-        inst.setColorAt(i, c.setHex(palette[i % palette.length]));
-      });
-      stageGroup.add(inst);
-    })();
-
-    // ===== 10. PISAU, SPATULA KUE, DAN PIRING SAJI =====
     function fadeMat(color, roughness, metalness) {
       return std(color, roughness, metalness, { transparent: true, opacity: 0 });
     }
@@ -812,9 +1214,8 @@
       });
     }
 
-    function spawnConfetti(origin, count, power = 1) {
+    function spawnConfetti(origin, count, power = 1, palette = [0xc42f44, 0xb9d3e8, 0xe05a6b, 0x4a6b8a, 0xfbf8f1]) {
       if (reducedMotion) return;
-      const palette = [0xc42f44, 0xb9d3e8, 0xe05a6b, 0x4a6b8a, 0xfbf8f1];
       for (let i = 0; i < count; i++) {
         const isHeart = i % 2 === 0;
         const mat = std(palette[i % palette.length], 0.4, 0.02, { transparent: true, opacity: 1 });
@@ -901,9 +1302,9 @@
         dir = new THREE.Vector3(0.2, 0.78, 1);
         dist = Math.max(3.9, 3.1 / a);
       } else {
-        outLook.set(0, 1.9, 0);
-        dir = new THREE.Vector3(0, 0.2, 1);
-        dist = Math.max(9.2, 9.8 / a);
+        outLook.set(0, 1.6, 0.25);
+        dir = new THREE.Vector3(0, 0.21, 1);
+        dist = Math.max(10.8, 10.6 / a);
       }
       outPos.copy(outLook).addScaledVector(dir.normalize(), dist);
     }
@@ -1153,6 +1554,37 @@
     let startY = 0;
     let lastX = 0;
 
+    // Cari bingkai foto atau amplop di bawah jari/kursor. Benda terdekat yang menentukan.
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let hoverTarget = null;
+
+    function pickTarget(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      pointerNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects([...tapTargets, cakeGroup], true);
+      for (const hit of hits) {
+        if (!hit.object.isMesh || !hit.object.visible) continue;
+        let node = hit.object;
+        while (node && !node.userData.tap) node = node.parent;
+        return node || null;
+      }
+      return null;
+    }
+
+    canvas.addEventListener("pointermove", (event) => {
+      if (event.pointerType !== "mouse" || pointerActive) return;
+      hoverTarget = pickTarget(event.clientX, event.clientY);
+      canvas.style.cursor = hoverTarget ? "pointer" : "";
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      hoverTarget = null;
+      canvas.style.cursor = "";
+    });
+
     canvas.addEventListener("pointerdown", (event) => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       pointerActive = true;
@@ -1193,8 +1625,32 @@
       } catch (_) {
         // Abaikan
       }
-      if (wasTap) onTapCake(phase);
+      // Ketukan diproses saat event click, bukan di pointerup. Kalau dibuka di pointerup,
+      // click bawaan HP ikut jatuh ke tombol di jendela foto/surat yang baru muncul.
+      pendingTap = wasTap ? { x: event.clientX, y: event.clientY, time: performance.now() } : null;
     }
+
+    let pendingTap = null;
+    canvas.addEventListener("click", () => {
+      const tapInfo = pendingTap;
+      pendingTap = null;
+      if (!tapInfo || performance.now() - tapInfo.time > 800) return;
+      const target = pickTarget(tapInfo.x, tapInfo.y);
+      const tap = target ? target.userData.tap : null;
+      if (tap && tap.kind === "photo") {
+        onTapPhoto(tap.index);
+      } else if (tap && tap.kind === "letter") {
+        onTapLetter();
+      } else if (tap && tap.kind === "radio") {
+        onTapRadio();
+      } else if (tap && tap.kind === "gift") {
+        // Tutup kotak mulai terbuka, lalu pilihan hadiah muncul (paling lambat 450 ms)
+        const lidTimer = new Promise((resolve) => window.setTimeout(resolve, reducedMotion ? 0 : 450));
+        Promise.race([openLoveBox(), lidTimer]).then(() => onTapGift());
+      } else {
+        onTapCake(phase);
+      }
+    });
 
     canvas.addEventListener("pointerup", (event) => endPointer(event, true));
     // pointercancel muncul saat jari dipakai menggulir halaman: bukan ketukan
@@ -1281,6 +1737,26 @@
       const targetGlow = isBlown ? 0 : reducedMotion ? 1.35 : 1.32 + Math.sin(elapsed * 11) * 0.16;
       candleGlowLight.intensity += (targetGlow - candleGlowLight.intensity) * Math.min(1, dt * 8);
 
+      // Bingkai foto/amplop sedikit terangkat saat ditunjuk kursor
+      hoverItems.forEach((item) => {
+        const goal = hoverTarget === item.group ? 1 : 0;
+        item.hover += (goal - item.hover) * (reducedMotion ? 1 : Math.min(1, dt * 12));
+        item.group.scale.setScalar(1 + item.hover * 0.06);
+        item.group.position.y = item.hover * 0.05;
+      });
+
+      if (radioBody) {
+        const beat = musicPlaying && !reducedMotion ? Math.abs(Math.sin(elapsed * 4.2)) * 0.03 : 0;
+        radioBody.scale.set(1 + beat * 0.5, 1 + beat, 1 + beat * 0.5);
+      }
+      if (musicPlaying && inView) {
+        noteTimer -= dt;
+        if (noteTimer <= 0) {
+          spawnMusicNote();
+          noteTimer = 0.75 + Math.random() * 0.4;
+        }
+      }
+
       const gt = elapsed - gustStart;
       balloonClusters.forEach((b) => {
         const amp = gt < 6 ? gustPower * Math.exp(-gt / 1.3) : 0;
@@ -1337,6 +1813,11 @@
       cutSlice,
       takeSlice,
       resetCake,
+      closeLoveBox,
+      setMusicState({ playing = false, title = "", artist = "" } = {}) {
+        musicPlaying = !!playing;
+        drawRadioScreen(title, artist, musicPlaying);
+      },
       rotateBy(deltaRad) {
         if (!busy) cakeYawTarget += deltaRad;
       },

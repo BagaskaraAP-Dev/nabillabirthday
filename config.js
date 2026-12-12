@@ -8,12 +8,11 @@ window.BIRTHDAY_CONFIG = {
   senderName: "mooncrust.my.id",
   birthdayDate: "13 Desember 2026",
 
-  // Teks singkat di amplop pembuka
-  envelopeSubtitle: "Sebuah surat kecil untuk Nabilla",
-  envelopeHint: "Geser amplop untuk memutar. Pastikan volume aktif, lalu ketuk amplop untuk membuka.",
-  cardPreviewTitle: "Selamat Ulang Tahun",
+  // Teks di layar pembuka kotak kado
+  openingTitle: "Ada kado kecil buat Nabilla",
+  openingHint: "Pastikan volume aktif, lalu ketuk kadonya.",
 
-  // Halaman 2 setelah amplop terbuka: hanya ucapan + nama penerima, lalu tombol Lanjut
+  // Halaman 2 setelah kado terbuka: hanya ucapan + nama penerima, lalu tombol Lanjut
   greetingTitle: "Selamat Ulang Tahun,",
   greetingButton: "Lanjut",
 
@@ -22,7 +21,7 @@ window.BIRTHDAY_CONFIG = {
   heroSubtitle: "Selamat Ulang Tahun, Nabilla",
   heroLead:
     "Pejamkan mata, buat satu harapan, lalu ketuk kuenya untuk meniup semua lilin. Setelah itu potong kuenya dan ambil potongan pertama.",
-  cakeHint: "Geser ke samping untuk memutar kue, ketuk kuenya untuk meniup lilin.",
+  cakeHint: "Ketuk kue untuk meniup lilin. Foto, surat, kotak love, dan radio di meja juga bisa diketuk.",
   cakeWishTitle: "Aamiin, selamat bertambah usia!",
   cakeWishText:
     "Semoga semua harapan baik yang baru saja kamu bisikkan pelan-pelan dikabulkan satu per satu tahun ini.",
@@ -41,32 +40,14 @@ window.BIRTHDAY_CONFIG = {
     emptyTitle: "Tingkat paling atas sudah habis"
   },
 
-  // Halaman 3: Tumpukan Kertas Surat yang Bisa Digeser-Geser (Swipe / Drag)
-  // Kamu bisa menambah, mengubah, atau mengurangi lembar kertas di bawah ini.
-  letterDeckTitle: "Pesan Kecil di Atas Kertas",
-  letterDeckHint: "Geser kertas ke kiri atau kanan untuk membaca lembar berikutnya.",
-  letterPages: [
-    {
-      badge: "Lembar 1",
-      heading: "Untuk Nabilla,",
-      body: "[Paragraf 1: Tulis pembuka ucapan ulang tahun dan rasa syukurmu mengenal dia di sini.]"
-    },
-    {
-      badge: "Lembar 2",
-      heading: "Kenangan yang Selalu Diingat",
-      body: "[Paragraf 2: Ceritakan satu atau dua momen paling berkesan yang pernah kalian lewati bersama.]"
-    },
-    {
-      badge: "Lembar 3",
-      heading: "Doa untuk Usia Barumu",
-      body: "[Paragraf 3: Tulis doa dan harapan terbaikmu untuk kesehatan, kebahagiaan, dan rencana dia di tahun ini.]"
-    },
-    {
-      badge: "Lembar 4",
-      heading: "Penutup Hangat",
-      body: "[Paragraf 4: Pesan penutup singkat yang hangat sebelum dia melanjutkan melihat hadiah Sancha dan foto-foto kenangan.]",
-      isSignature: true
-    }
+  // Surat yang terbuka saat amplop di meja diketuk.
+  // Satu paragraf = satu teks di dalam tanda kutip. Tambah atau hapus paragraf sesukamu.
+  letterGreeting: "Untuk Nabilla,",
+  letterParagraphs: [
+    "[Paragraf 1: tulis pembuka ucapan ulang tahun di sini.]",
+    "[Paragraf 2: ceritakan momen yang paling kamu ingat bareng dia.]",
+    "[Paragraf 3: tulis doa dan harapanmu untuk usia barunya.]",
+    "[Paragraf 4: pesan penutup singkat.]"
   ],
   letterClosing: "Dengan hangat,",
 
@@ -74,31 +55,132 @@ window.BIRTHDAY_CONFIG = {
   // Cara pasang link hadiah:
   // Isi `danaUrl` dengan link DANA Kaget atau link hadiah DANA kamu, contoh:
   // danaUrl: "https://link.dana.id/kaget?c=..."
+  // Kotak love pink di meja: dua pilihan hadiah, lalu langsung dibuka di DANA.
+  // Isi `danaUrl` dengan link DANA kamu (contoh: https://link.dana.id/...).
+  // Kalau tiap pilihan punya link sendiri, isi `url` di pilihan itu. Kalau kosong, dipakai `danaUrl`.
   gift: {
-    eyebrow: "Traktiran Kecil Ulang Tahun",
-    title: "Hadiah DANA buat Beli Sancha",
-    description:
-      "Biar hari spesialmu makin segar dan manis, ada sedikit traktiran lewat DANA khusus buat kamu beli Sancha favoritmu.",
-    buttonLabel: "Ambil Hadiah DANA",
+    eyebrow: "Isi kotak love",
+    title: "Mau dipakai buat apa?",
+    description: "Ada sedikit traktiran buat kamu. Pilih salah satu, nanti langsung dibuka di DANA.",
     danaUrl: "",
-    note: "Ganti link DANA di file config.js sebelum dibagikan."
+    options: [
+      {
+        title: "Beli Sancha",
+        description: "Buat beli Sancha, biar harinya makin segar.",
+        url: ""
+      },
+      {
+        title: "Nonton di Bioskop",
+        description: "Buat tiket nonton film di bioskop, popcorn juga boleh.",
+        url: ""
+      }
+    ],
+    openingText: "Sebentar, DANA lagi dibuka...",
+    fallbackText: "Kalau DANA belum terbuka, ketuk tombol Buka DANA.",
+    missingLinkText: "Link DANA belum dipasang. Isi gift.danaUrl di config.js."
   },
 
-  // Bagian Galeri Foto
-  galleryTitle: "Potongan Kenangan",
-  gallerySubtitle: "Ketuk bingkai hati mana saja untuk melihat foto lebih besar.",
 
-  // Pengaturan lagu latar (otomatis diputar saat amplop diketuk jika `src` sudah diisi)
-  // Cara pasang lagu:
-  // 1. Taruh file lagu (.mp3) di folder `assets/audio/` (misal: lagu-ultah.mp3)
-  // 2. Isi `src` di bawah, contoh: src: "assets/audio/lagu-ultah.mp3"
+  // Kotak lagu (radio pink di meja). Lagu pertama diputar otomatis begitu kado dibuka.
+  // Taruh file lagu di folder assets/audio/ dengan nama persis seperti `src` di bawah.
+  // `lyrics`: tempel liriknya di antara tanda backtick (`...`), satu baris lirik per baris.
+  //   Format LRC juga bisa, contoh baris: [00:12.50] baris lirik
+  //   Dengan format LRC, baris yang sedang dinyanyikan ikut menyala sesuai lagunya.
+  // `logo: "birthday"` memakai logo Happy Birthday bawaan. Ganti dengan path gambar
+  //   (contoh "assets/covers/happy-birthday.png") kalau mau pakai logo sendiri.
   music: {
-    src: "",
-    title: "[Judul Lagu]",
-    autoplayOnOpen: true
+    autoplayOnOpen: true,
+    playlist: [
+    {
+      title: "Happy Birthday",
+      artist: "Lagu pembuka",
+      src: "assets/audio/01-happy-birthday.mp3",
+      logo: "birthday",
+      lyrics: ""
+    },
+    {
+      title: "400 Years",
+      artist: "BOYNEXTDOOR",
+      src: "assets/audio/02-400-years.mp3",
+      lyrics: ""
+    },
+    {
+      title: "ADIOS!",
+      artist: "BOYNEXTDOOR",
+      src: "assets/audio/03-adios.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Serenade",
+      artist: "BOYNEXTDOOR",
+      src: "assets/audio/04-serenade.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Iris",
+      artist: "Goo Goo Dolls",
+      src: "assets/audio/05-iris.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Bare Minimum",
+      artist: "",
+      src: "assets/audio/06-bare-minimum.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Daylight",
+      artist: "Taylor Swift",
+      src: "assets/audio/07-daylight.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Treat You Better",
+      artist: "Shawn Mendes",
+      src: "assets/audio/08-treat-you-better.mp3",
+      lyrics: ""
+    },
+    {
+      title: "About You",
+      artist: "The 1975",
+      src: "assets/audio/09-about-you.mp3",
+      lyrics: ""
+    },
+    {
+      title: "I Love You So",
+      artist: "The Walters",
+      src: "assets/audio/10-i-love-you-so.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Merry Christmas, Please Don't Call",
+      artist: "Bleachers",
+      src: "assets/audio/11-merry-christmas-please-dont-call.mp3",
+      lyrics: ""
+    },
+    {
+      title: "What If I Call (Merry Christmas, I Miss You)",
+      artist: "Alex Crichton",
+      src: "assets/audio/12-what-if-i-call.mp3",
+      lyrics: ""
+    },
+    {
+      title: "To the Bone",
+      artist: "Pamungkas",
+      src: "assets/audio/13-to-the-bone.mp3",
+      lyrics: ""
+    },
+    {
+      title: "Multo",
+      artist: "Cup of Joe",
+      src: "assets/audio/14-multo.mp3",
+      lyrics: ""
+    }
+    ]
   },
 
-  // 5 Foto berbingkai hati (tampil di galeri Potongan Kenangan)
+
+  // 5 Foto berbingkai hati (berdiri di meja kue 3D, bisa diketuk untuk dilihat lebih besar)
   // Foto ada di folder `picture/`. `focus` mengatur bagian foto yang tampil di dalam
   // bingkai hati (posisi horizontal lalu vertikal, seperti CSS object-position).
   // `caption` boleh diisi untuk keterangan di bawah foto; kalau kosong, keterangan tidak tampil.
